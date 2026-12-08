@@ -57,7 +57,7 @@ func run() (err error) {
 	if err := initialize.Gorm(); err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, initialize.CloseDatabases()) }()
+	defer func() { err = errors.Join(err, initialize.CloseDatabase()) }()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return core.Run(ctx)

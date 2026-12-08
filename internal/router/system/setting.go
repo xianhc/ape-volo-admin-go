@@ -7,10 +7,8 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/routeauth"
 )
 
-type SettingRouter struct{}
-
-func (s *SettingRouter) InitSettingRouter(Router *routeauth.Group) {
-	settingRouter := Router.Group("setting", middleware.LogModule("system", "setting"), middleware.OperationRecord())
+func registerSetting(routes *routeauth.Group) {
+	settingRouter := routes.Group("setting", middleware.LogModule("system", "setting"), middleware.OperationRecord())
 	settingHandler := setting.Handler{}
 	{
 		settingRouter.POST("create", routeauth.Require(permission.SysSettingAdd), middleware.LogAction("创建系统参数"), settingHandler.Create)

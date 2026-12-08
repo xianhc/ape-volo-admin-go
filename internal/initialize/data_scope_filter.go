@@ -1,7 +1,6 @@
 package initialize
 
 import (
-	"errors"
 	"reflect"
 	"sync"
 
@@ -101,7 +100,7 @@ func applyWriteDataScope(tx *gorm.DB) {
 		return
 	}
 	if forbidden > 0 {
-		tx.AddError(errors.New("数据不存在或您无权查看！"))
+		tx.AddError(model.ErrRecordUnavailable)
 		return
 	}
 	appendCreatorScope(tx, scope)

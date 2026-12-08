@@ -11,10 +11,7 @@ var writer logqueue.Queue[OperateLog]
 //
 // 消费者只通过本模块仓储写库。
 func StartWriter(options logqueue.Options) error {
-	return writer.Start(options, func(ctx context.Context, entries []OperateLog) logqueue.Result {
-		r := (repository{}).CreateBatch(ctx, entries)
-		return logqueue.Result{Persisted: r.Persisted, Failed: r.Failed, Unknown: r.Unknown, Remaining: r.Remaining}
-	})
+	return writer.Start(options, (repository{}).CreateBatch)
 }
 
 // StopWriter 关闭操作日志入口并等待排空。

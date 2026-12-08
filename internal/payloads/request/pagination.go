@@ -15,6 +15,11 @@ type PagedResultRequest struct {
 	PageIndex int `json:"pageIndex" form:"pageIndex" validate:"required,min=1,max=1000000" binding:"omitempty,min=1,max=1000000"`
 }
 
+// Offset 返回从零开始的分页偏移量。
+func (p PagedResultRequest) Offset() int {
+	return p.PageSize * (p.PageIndex - 1)
+}
+
 // SortedResultRequest 承载多字段排序条件。
 //
 // 字段名及方向由查询入口校验，不作为原始 SQL 直接使用。
@@ -37,6 +42,11 @@ type OptionalPagination struct {
 	PageIndex int `json:"pageIndex" form:"pageIndex" validate:"omitempty,min=1,max=1000000" binding:"omitempty,min=1,max=1000000"`
 	PageSize  int `json:"pageSize" form:"pageSize" validate:"omitempty,min=1,max=1000" binding:"omitempty,min=1,max=1000"`
 	SortedResultRequest
+}
+
+// Offset 根据可选分页参数计算偏移量。需要默认页码的调用方应先填充默认值。
+func (p OptionalPagination) Offset() int {
+	return p.PageSize * (p.PageIndex - 1)
 }
 
 // CreationTimeRange 承载可选的创建时间范围。

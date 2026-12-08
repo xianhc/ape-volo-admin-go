@@ -10,10 +10,10 @@ import (
 
 	"github.com/xianhc/ape-volo-admin-go/internal/global"
 	"github.com/xianhc/ape-volo-admin-go/internal/global/constants/cachePrefix"
+	"github.com/xianhc/ape-volo-admin-go/internal/model"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/excel"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/querycache"
-	"go.uber.org/zap"
 )
 
 // Service 实现系统设置的业务规则。
@@ -29,14 +29,14 @@ type Service struct {
 func (service *Service) Create(ctx context.Context, req CreateAndUpdateSettingRequest) error {
 	exists, err := service.repository.ExistsByName(ctx, req.Name)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/setting", "Create", err)
 	}
 	if exists {
 		return errors.New("设置键=>=>已存在!")
 	}
 	setting := newEntity(req.Id, req.Name, req.Value, req.Enabled, req.Description)
 	if err := service.repository.Create(ctx, setting); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/setting", "Create", err)
 	}
 	return nil
 }
@@ -47,15 +47,15 @@ func (service *Service) Create(ctx context.Context, req CreateAndUpdateSettingRe
 func (service *Service) Update(ctx context.Context, req CreateAndUpdateSettingRequest) error {
 	oldSetting, err := service.repository.FindByID(ctx, req.Id)
 	if errors.Is(err, errNotFound) {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/setting", "Update", err)
 	}
 	if oldSetting.Name != req.Name {
 		exists, err := service.repository.ExistsByName(ctx, req.Name)
 		if err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("system/setting", "Update", err)
 		}
 		if exists {
 			return errors.New("设置键=>=>已存在!")
@@ -63,7 +63,7 @@ func (service *Service) Update(ctx context.Context, req CreateAndUpdateSettingRe
 	}
 	setting := newEntity(req.Id, req.Name, req.Value, req.Enabled, req.Description)
 	if err := service.repository.Update(ctx, setting); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/setting", "Update", err)
 	}
 	return nil
 }
@@ -74,7 +74,7 @@ func (service *Service) Update(ctx context.Context, req CreateAndUpdateSettingRe
 func (service *Service) Delete(ctx context.Context, ids []string) error {
 	rowsAffected, err := service.repository.Delete(ctx, ids)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/setting", "Delete", err)
 	}
 	if rowsAffected == 0 {
 		return errors.New("数据不存在")
@@ -88,7 +88,7 @@ func (service *Service) Delete(ctx context.Context, ids []string) error {
 func (service *Service) Query(ctx context.Context, req QuerySettingRequest) ([]SettingResponse, int64, error) {
 	settings, total, err := service.repository.List(ctx, newListOptions(req))
 	if err != nil {
-		return nil, 0, logDatabaseError(err)
+		return nil, 0, utils.LogDatabaseError("system/setting", "Query", err)
 	}
 	return fromEntities(settings), total, nil
 }
@@ -99,7 +99,7 @@ func (service *Service) Query(ctx context.Context, req QuerySettingRequest) ([]S
 func (service *Service) Download(ctx context.Context, req QuerySettingRequest) (filePath string, fileName string, err error) {
 	settings, err := service.repository.FindAll(ctx, newListOptions(req))
 	if err != nil {
-		return "", "", logDatabaseError(err)
+		return "", "", utils.LogDatabaseError("system/setting", "Download", err)
 	}
 	file := excel.NewFile("Settings")
 	defer func() { _ = file.Close() }()
@@ -126,7 +126,7 @@ func (service *Service) FindSettingByName(ctx context.Context, name string) (Set
 		return SettingResponse{}, err
 	}
 	if err != nil {
-		return SettingResponse{}, logDatabaseError(err)
+		return SettingResponse{}, utils.LogDatabaseError("system/setting", "FindSettingByName", err)
 	}
 	return fromEntity(setting), nil
 }
@@ -193,11 +193,6 @@ func newListOptions(req QuerySettingRequest) queryOptions {
 		Enabled:  req.Enabled,
 		Sorting:  req.Sorting,
 		Limit:    req.PageSize,
-		Offset:   req.PageSize * (req.PageIndex - 1),
+		Offset:   req.Offset(),
 	}
-}
-
-func logDatabaseError(err error) error {
-	global.Logger.Error("db error: ", zap.Error(err))
-	return err
 }

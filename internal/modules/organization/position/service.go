@@ -6,9 +6,9 @@ import (
 	"strconv"
 
 	"github.com/xianhc/ape-volo-admin-go/internal/global"
+	"github.com/xianhc/ape-volo-admin-go/internal/model"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/excel"
-	"go.uber.org/zap"
 )
 
 // Service 实现岗位的业务规则。
@@ -22,14 +22,14 @@ type Service struct{ repository repository }
 func (service *Service) Create(ctx context.Context, req CreateAndUpdatePositionRequest) error {
 	exists, err := service.repository.ExistsByName(ctx, req.Name)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("organization/position", "Create", err)
 	}
 	if exists {
 		return errors.New("岗位名称=>" + req.Name + "=>已存在!")
 	}
 	position := newEntity(req.Id, req.Name, req.Sort, req.Enabled)
 	if err := service.repository.Create(ctx, position); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("organization/position", "Create", err)
 	}
 	return nil
 }
@@ -40,15 +40,15 @@ func (service *Service) Create(ctx context.Context, req CreateAndUpdatePositionR
 func (service *Service) Update(ctx context.Context, req CreateAndUpdatePositionRequest) error {
 	old, err := service.repository.FindByID(ctx, req.Id)
 	if errors.Is(err, errNotFound) {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("organization/position", "Update", err)
 	}
 	if old.Name != req.Name {
 		exists, err := service.repository.ExistsByName(ctx, req.Name)
 		if err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("organization/position", "Update", err)
 		}
 		if exists {
 			return errors.New("岗位名称=>" + req.Name + "=>已存在!")
@@ -63,7 +63,7 @@ func (service *Service) Update(ctx context.Context, req CreateAndUpdatePositionR
 func (service *Service) Delete(ctx context.Context, ids []string) error {
 	positions, err := service.repository.FindByIDs(ctx, ids)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("organization/position", "Delete", err)
 	}
 	if len(positions) == 0 {
 		return errors.New("数据不存在")
@@ -74,7 +74,7 @@ func (service *Service) Delete(ctx context.Context, ids []string) error {
 	}
 	used, err := service.repository.HasUsers(ctx, positionIds)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("organization/position", "Delete", err)
 	}
 	if used {
 		return errors.New("数据被使用,无法删除")
@@ -89,7 +89,7 @@ func (service *Service) Delete(ctx context.Context, ids []string) error {
 func (service *Service) Query(ctx context.Context, req QueryPositionRequest) ([]PositionResponse, int64, error) {
 	positions, total, err := service.repository.List(ctx, listOptions(req))
 	if err != nil {
-		return nil, 0, logDatabaseError(err)
+		return nil, 0, utils.LogDatabaseError("organization/position", "Query", err)
 	}
 	return FromEntities(positions), total, nil
 }
@@ -100,7 +100,7 @@ func (service *Service) Query(ctx context.Context, req QueryPositionRequest) ([]
 func (service *Service) All(ctx context.Context) ([]PositionResponse, error) {
 	positions, err := service.repository.AllEnabled(ctx)
 	if err != nil {
-		return nil, logDatabaseError(err)
+		return nil, utils.LogDatabaseError("organization/position", "All", err)
 	}
 	return FromEntities(positions), nil
 }
@@ -111,7 +111,7 @@ func (service *Service) All(ctx context.Context) ([]PositionResponse, error) {
 func (service *Service) Download(ctx context.Context, req QueryPositionRequest) (filePath, fileName string, err error) {
 	positions, err := service.repository.FindAll(ctx, listOptions(req))
 	if err != nil {
-		return "", "", logDatabaseError(err)
+		return "", "", utils.LogDatabaseError("organization/position", "Download", err)
 	}
 	file := excel.NewFile("Positions")
 	defer func() { _ = file.Close() }()
@@ -137,6 +137,5 @@ func newEntity(id int64, name string, sort int, enabled bool) *Position {
 	return position
 }
 func listOptions(req QueryPositionRequest) queryOptions {
-	return queryOptions{Name: req.JobName, Enabled: req.Enabled, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.PageSize * (req.PageIndex - 1)}
+	return queryOptions{Name: req.JobName, Enabled: req.Enabled, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.Offset()}
 }
-func logDatabaseError(err error) error { global.Logger.Error("db error: ", zap.Error(err)); return err }

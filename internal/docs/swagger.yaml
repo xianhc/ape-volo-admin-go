@@ -1279,6 +1279,10 @@ paths:
           description: 删除成功
           schema:
             $ref: '#/definitions/response.ActionResult'
+        "400":
+          description: id 缺失、格式错误或超出 int64 范围
+          schema:
+            $ref: '#/definitions/response.ActionResult'
       summary: 删除
       tags:
       - Dict
@@ -1890,11 +1894,20 @@ paths:
     post:
       consumes:
       - application/json
+      parameters:
+      - description: 记录主键
+        format: int64
+        in: query
+        name: id
+        required: true
+        type: integer
       produces:
       - application/json
       responses:
-        "200":
+        "204":
           description: 执行成功
+        "400":
+          description: id 缺失、格式错误或超出 int64 范围
           schema:
             $ref: '#/definitions/response.ActionResult'
       summary: 执行
@@ -1904,11 +1917,20 @@ paths:
     post:
       consumes:
       - application/json
+      parameters:
+      - description: 记录主键
+        format: int64
+        in: query
+        name: id
+        required: true
+        type: integer
       produces:
       - application/json
       responses:
-        "200":
+        "204":
           description: 暂停成功
+        "400":
+          description: id 缺失、格式错误或超出 int64 范围
           schema:
             $ref: '#/definitions/response.ActionResult'
       summary: 暂停
@@ -1918,11 +1940,20 @@ paths:
     post:
       consumes:
       - application/json
+      parameters:
+      - description: 记录主键
+        format: int64
+        in: query
+        name: id
+        required: true
+        type: integer
       produces:
       - application/json
       responses:
         "204":
           description: 重新调度成功
+        "400":
+          description: id 缺失、格式错误或超出 int64 范围
           schema:
             $ref: '#/definitions/response.ActionResult'
       summary: 重新调度
@@ -1932,11 +1963,20 @@ paths:
     post:
       consumes:
       - application/json
+      parameters:
+      - description: 记录主键
+        format: int64
+        in: query
+        name: id
+        required: true
+        type: integer
       produces:
       - application/json
       responses:
-        "200":
-          description: 暂停成功
+        "204":
+          description: 恢复成功
+        "400":
+          description: id 缺失、格式错误或超出 int64 范围
           schema:
             $ref: '#/definitions/response.ActionResult'
       summary: 暂停
@@ -1946,11 +1986,20 @@ paths:
     post:
       consumes:
       - application/json
+      parameters:
+      - description: 记录主键
+        format: int64
+        in: query
+        name: id
+        required: true
+        type: integer
       produces:
       - application/json
       responses:
         "204":
           description: 停止成功
+        "400":
+          description: id 缺失、格式错误或超出 int64 范围
           schema:
             $ref: '#/definitions/response.ActionResult'
       summary: 停止调度
@@ -2360,7 +2409,18 @@ paths:
       - Role
   /role/get-with-details:
     get:
-      responses: {}
+      parameters:
+      - description: 记录主键
+        format: int64
+        in: query
+        name: id
+        required: true
+        type: integer
+      responses:
+        "400":
+          description: id 缺失、格式错误或超出 int64 范围
+          schema:
+            $ref: '#/definitions/response.ActionResult'
       tags:
       - Role
   /role/update:

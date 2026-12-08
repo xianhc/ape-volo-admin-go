@@ -572,6 +572,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/response.ActionResult"
                         }
+                    },
+                    "400": {
+                        "description": "id 缺失、格式错误或超出 int64 范围",
+                        "schema": {
+                            "$ref": "#/definitions/response.ActionResult"
+                        }
                     }
                 }
             }
@@ -1545,9 +1551,22 @@ const docTemplate = `{
                     "Job"
                 ],
                 "summary": "执行",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "记录主键",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
                 "responses": {
-                    "200": {
-                        "description": "执行成功",
+                    "204": {
+                        "description": "执行成功"
+                    },
+                    "400": {
+                        "description": "id 缺失、格式错误或超出 int64 范围",
                         "schema": {
                             "$ref": "#/definitions/response.ActionResult"
                         }
@@ -1567,9 +1586,22 @@ const docTemplate = `{
                     "Job"
                 ],
                 "summary": "暂停",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "记录主键",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
                 "responses": {
-                    "200": {
-                        "description": "暂停成功",
+                    "204": {
+                        "description": "暂停成功"
+                    },
+                    "400": {
+                        "description": "id 缺失、格式错误或超出 int64 范围",
                         "schema": {
                             "$ref": "#/definitions/response.ActionResult"
                         }
@@ -1589,9 +1621,22 @@ const docTemplate = `{
                     "Job"
                 ],
                 "summary": "重新调度",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "记录主键",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
                 "responses": {
                     "204": {
-                        "description": "重新调度成功",
+                        "description": "重新调度成功"
+                    },
+                    "400": {
+                        "description": "id 缺失、格式错误或超出 int64 范围",
                         "schema": {
                             "$ref": "#/definitions/response.ActionResult"
                         }
@@ -1611,9 +1656,22 @@ const docTemplate = `{
                     "Job"
                 ],
                 "summary": "暂停",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "记录主键",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
                 "responses": {
-                    "200": {
-                        "description": "暂停成功",
+                    "204": {
+                        "description": "恢复成功"
+                    },
+                    "400": {
+                        "description": "id 缺失、格式错误或超出 int64 范围",
                         "schema": {
                             "$ref": "#/definitions/response.ActionResult"
                         }
@@ -1633,9 +1691,22 @@ const docTemplate = `{
                     "Job"
                 ],
                 "summary": "停止调度",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "记录主键",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
                 "responses": {
                     "204": {
-                        "description": "停止成功",
+                        "description": "停止成功"
+                    },
+                    "400": {
+                        "description": "id 缺失、格式错误或超出 int64 范围",
                         "schema": {
                             "$ref": "#/definitions/response.ActionResult"
                         }
@@ -2287,7 +2358,24 @@ const docTemplate = `{
                 "tags": [
                     "Role"
                 ],
-                "responses": {}
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "记录主键",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "description": "id 缺失、格式错误或超出 int64 范围",
+                        "schema": {
+                            "$ref": "#/definitions/response.ActionResult"
+                        }
+                    }
+                }
             }
         },
         "/role/update": {

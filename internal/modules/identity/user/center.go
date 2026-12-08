@@ -9,6 +9,7 @@ import (
 
 	"github.com/xianhc/ape-volo-admin-go/internal/global"
 	"github.com/xianhc/ape-volo-admin-go/internal/global/constants/cachePrefix"
+	"github.com/xianhc/ape-volo-admin-go/internal/model"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/cache"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/ext"
@@ -83,7 +84,7 @@ func (service *Service) updatePassword(ctx context.Context, userId int64, req Up
 	}
 	now := ext.GetCurrentTime()
 	if err = service.repository.UpdateFields(ctx, userId, map[string]any{"password": utils.BcryptHash(newPlain), "password_re_set_time": now}); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("identity/user", "updatePassword", err)
 	}
 	service.revoke(ctx, userId, "改密后撤销会话失败")
 	return nil
@@ -125,7 +126,7 @@ func (service *Service) updateEmail(ctx context.Context, userId int64, req Updat
 		return errors.New("邮箱=>" + req.Email + "=>已存在!")
 	}
 	if err = service.repository.UpdateFields(ctx, userId, map[string]any{"email": req.Email}); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("identity/user", "updateEmail", err)
 	}
 	utils.AfterCommit(ctx, "email-code:"+key, func(ctx context.Context) {
 		if err := global.Cache.Del(ctx, key); err != nil {
@@ -222,7 +223,7 @@ func (service *Service) updateAvatar(ctx context.Context, userId int64, file *mu
 
 func userNotFound(err error) error {
 	if errors.Is(err, errNotFound) {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	return err
 }

@@ -10,10 +10,8 @@ type Server struct {
 	LoginFailedLimit LoginFailedLimit `mapstructure:"login-failed-limit" json:"login-failed-limit" yaml:"login-failed-limit"`
 	Aop              Aop              `mapstructure:"aop" json:"aop" yaml:"aop"`
 
-	DataConnection    DataConnection `mapstructure:"data-connection" json:"data-connection" yaml:"data-connection"`
-	LogDataConnection Connection     `mapstructure:"log-data-connection" json:"log-data-connection" yaml:"log-data-connection"`
-	LogStorage        LogStorage     `mapstructure:"log-storage" json:"log-storage" yaml:"log-storage"`
-	LogQueue          LogQueue       `mapstructure:"log-queue" json:"log-queue" yaml:"log-queue"`
+	DataConnection DataConnection `mapstructure:"data-connection" json:"data-connection" yaml:"data-connection"`
+	LogQueue       LogQueue       `mapstructure:"log-queue" json:"log-queue" yaml:"log-queue"`
 
 	Local Local `mapstructure:"local" json:"local" yaml:"local"`
 

@@ -1,10 +1,6 @@
 package scheduledjoblog
 
-import (
-	"time"
-
-	"github.com/xianhc/ape-volo-admin-go/internal/model"
-)
+import "github.com/xianhc/ape-volo-admin-go/internal/model"
 
 // ScheduledJobLog 表示持久化到数据库的调度任务执行日志。
 //
@@ -26,17 +22,4 @@ type ScheduledJobLog struct {
 	model.SoftDeleted
 }
 
-// TableName 返回调度任务日志实体的月表基名。
-//
-// 实际读写由仓储显式选择月份。
 func (ScheduledJobLog) TableName() string { return "log_job" }
-
-// LogID 返回生产端已经确定的记录 ID。
-//
-// 用于写入错误摘要，不输出作业参数。
-func (l ScheduledJobLog) LogID() int64 { return l.Id }
-
-// LogTime 返回作业执行结束时确定的创建时刻。
-//
-// 消费者据此选月，不按消费时间改写。
-func (l ScheduledJobLog) LogTime() time.Time { return l.CreationTime.Time }

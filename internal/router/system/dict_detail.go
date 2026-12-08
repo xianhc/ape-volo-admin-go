@@ -7,10 +7,8 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/routeauth"
 )
 
-type DictDetailRouter struct{}
-
-func (s *DictDetailRouter) InitDictDetailRouter(Router *routeauth.Group) {
-	dictDetailRouter := Router.Group("dict-detail", middleware.LogModule("system", "dict-detail"), middleware.OperationRecord())
+func registerDictDetail(routes *routeauth.Group) {
+	dictDetailRouter := routes.Group("dict-detail", middleware.LogModule("system", "dict-detail"), middleware.OperationRecord())
 	detailHandler := dict.DetailHandler{}
 	{
 		dictDetailRouter.POST("create", routeauth.Require(permission.SysDictAdd), middleware.LogAction("创建字典项"), detailHandler.Create)

@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/xianhc/ape-volo-admin-go/internal/global"
+	"github.com/xianhc/ape-volo-admin-go/internal/model"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/excel"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/upload"
@@ -30,7 +31,7 @@ func (service *Service) Create(ctx context.Context, req CreateAndUpdateFileRecor
 func (service *Service) create(ctx context.Context, req CreateAndUpdateFileRecordRequest, header *multipart.FileHeader) error {
 	exists, err := service.repository.ExistsByDescription(ctx, req.Description)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/filerecord", "create", err)
 	}
 	if exists {
 		return errors.New("文件描述=>" + req.Description + "=>已存在!")
@@ -58,7 +59,7 @@ func (service *Service) create(ctx context.Context, req CreateAndUpdateFileRecor
 	file.ContentTypeName = typeName
 	file.ContentTypeNameEn = typeNameEn
 	if err := service.repository.Create(ctx, file); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/filerecord", "create", err)
 	}
 	return nil
 }
@@ -69,15 +70,15 @@ func (service *Service) create(ctx context.Context, req CreateAndUpdateFileRecor
 func (service *Service) Update(ctx context.Context, req CreateAndUpdateFileRecordRequest) error {
 	oldFile, err := service.repository.FindByID(ctx, req.Id)
 	if errors.Is(err, errNotFound) {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/filerecord", "Update", err)
 	}
 	if oldFile.Description != req.Description {
 		exists, err := service.repository.ExistsByDescription(ctx, req.Description)
 		if err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("system/filerecord", "Update", err)
 		}
 		if exists {
 			return errors.New("文件描述=>" + req.Description + "=>已存在!")
@@ -86,7 +87,7 @@ func (service *Service) Update(ctx context.Context, req CreateAndUpdateFileRecor
 	file := &FileRecord{Description: req.Description}
 	file.Id = req.Id
 	if err := service.repository.Update(ctx, file); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/filerecord", "Update", err)
 	}
 	return nil
 }
@@ -101,13 +102,13 @@ func (service *Service) Delete(ctx context.Context, ids []string) error {
 func (service *Service) delete(ctx context.Context, ids []string) error {
 	files, err := service.repository.FindByIDs(ctx, ids)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/filerecord", "delete", err)
 	}
 	if len(files) == 0 {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	if _, err := service.repository.Delete(ctx, ids); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/filerecord", "delete", err)
 	}
 	local := upload.Local{}
 	for _, file := range files {
@@ -126,7 +127,7 @@ func (service *Service) delete(ctx context.Context, ids []string) error {
 func (service *Service) Query(ctx context.Context, req QueryFileRecordRequest) ([]FileRecordResponse, int64, error) {
 	files, total, err := service.repository.List(ctx, newListOptions(req))
 	if err != nil {
-		return nil, 0, logDatabaseError(err)
+		return nil, 0, utils.LogDatabaseError("system/filerecord", "Query", err)
 	}
 	return fromEntities(files), total, nil
 }
@@ -137,7 +138,7 @@ func (service *Service) Query(ctx context.Context, req QueryFileRecordRequest) (
 func (service *Service) Download(ctx context.Context, req QueryFileRecordRequest) (filePath string, fileName string, err error) {
 	files, err := service.repository.FindAll(ctx, newListOptions(req))
 	if err != nil {
-		return "", "", logDatabaseError(err)
+		return "", "", utils.LogDatabaseError("system/filerecord", "Download", err)
 	}
 	excelFile := excel.NewFile("FileRecord")
 	defer func() { _ = excelFile.Close() }()
@@ -151,10 +152,5 @@ func (service *Service) Download(ctx context.Context, req QueryFileRecordRequest
 }
 
 func newListOptions(req QueryFileRecordRequest) queryOptions {
-	return queryOptions{KeyWords: req.KeyWords, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.PageSize * (req.PageIndex - 1)}
-}
-
-func logDatabaseError(err error) error {
-	global.Logger.Error("db error: ", zap.Error(err))
-	return err
+	return queryOptions{KeyWords: req.KeyWords, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.Offset()}
 }

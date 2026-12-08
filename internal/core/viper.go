@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/spf13/viper"
@@ -34,13 +33,6 @@ func setDefaults(v *viper.Viper) {
 	}
 	v.SetDefault("data-connection.connections.sqlite.host", "./data")
 	v.SetDefault("data-connection.connections.sqlite.db-name", "ape-volo-admin-main")
-	v.SetDefault("log-data-connection.enabled", true)
-	v.SetDefault("log-data-connection.db-type", "sqlite")
-	v.SetDefault("log-data-connection.host", "./data")
-	v.SetDefault("log-data-connection.db-name", "ape-volo-admin-log")
-	v.SetDefault("log-data-connection.max-idle-conns", 1)
-	v.SetDefault("log-data-connection.max-open-conns", 1)
-	v.SetDefault("log-storage.time-zone", "Asia/Shanghai")
 	v.SetDefault("log-queue.capacity", 10000)
 	v.SetDefault("log-queue.batch-size", 200)
 	v.SetDefault("log-queue.write-timeout-seconds", 5)
@@ -151,9 +143,6 @@ func validateConfig(cfg serverconfig.Server) error {
 	if err := cfg.ValidateConnections(); err != nil {
 		return err
 	}
-	if _, err := time.LoadLocation(cfg.LogStorage.TimeZone); err != nil {
-		return fmt.Errorf("log-storage.time-zone 无效: %w", err)
-	}
 	if cfg.LogQueue.Capacity < 1 || cfg.LogQueue.BatchSize < 1 || cfg.LogQueue.BatchSize > 200 || cfg.LogQueue.WriteTimeoutSeconds < 1 || cfg.LogQueue.ShutdownTimeoutSeconds < 1 {
 		return fmt.Errorf("log-queue 容量及超时须为正数，batch-size 必须在 1 到 200 之间")
 	}
@@ -173,13 +162,9 @@ func validateConfig(cfg serverconfig.Server) error {
 }
 
 func bindConnectionEnv(v *viper.Viper) {
-	prefixes := []string{"log-data-connection"}
 	ids := map[string]bool{"sqlite": true, "mysql": true, "mssql": true, "pgsql": true, "oracle": true}
 	for id := range v.GetStringMap("data-connection.connections") {
 		ids[id] = true
-	}
-	for id := range ids {
-		prefixes = append(prefixes, "data-connection.connections."+id)
 	}
 	var bind func(string, reflect.Type)
 	bind = func(prefix string, t reflect.Type) {
@@ -195,7 +180,7 @@ func bindConnectionEnv(v *viper.Viper) {
 			}
 		}
 	}
-	for _, prefix := range prefixes {
-		bind(prefix, reflect.TypeOf(serverconfig.Connection{}))
+	for id := range ids {
+		bind("data-connection.connections."+id, reflect.TypeOf(serverconfig.Connection{}))
 	}
 }

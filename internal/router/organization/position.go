@@ -7,10 +7,8 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/routeauth"
 )
 
-type PositionRouter struct{}
-
-func (s *PositionRouter) InitPositionRouter(Router *routeauth.Group) {
-	positionRouter := Router.Group("position", middleware.LogModule("organization", "position"), middleware.OperationRecord())
+func registerPosition(routes *routeauth.Group) {
+	positionRouter := routes.Group("position", middleware.LogModule("organization", "position"), middleware.OperationRecord())
 	positionHandler := position.Handler{}
 	{
 		positionRouter.POST("create", routeauth.Require(permission.SysPositionAdd), middleware.LogAction("创建岗位"), positionHandler.Create)

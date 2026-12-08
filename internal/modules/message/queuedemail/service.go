@@ -17,7 +17,6 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/cache"
 	emailsend "github.com/xianhc/ape-volo-admin-go/internal/utils/email"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/ext"
-	"go.uber.org/zap"
 )
 
 // Service 实现队列邮件的业务规则与验证码发送流程。
@@ -37,10 +36,10 @@ func (service *Service) create(ctx context.Context, req CreateAndUpdateQueuedEma
 	if err != nil {
 		return err
 	}
-	email := newEntity(req.Id, req.To, req.ToName, req.ReplyTo, req.ReplyToName, req.Priority, req.Cc, req.Bcc, req.Subject, req.Body, req.SentTries, req.SendTime, req.EmailAccountId)
+	email := entityFromRequest(req)
 	email.From, email.FromName, email.IsSend = account.Email, account.DisplayName, isSend
 	if err := service.repository.Create(ctx, email); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("message/queuedemail", "create", err)
 	}
 	return nil
 }
@@ -51,19 +50,19 @@ func (service *Service) create(ctx context.Context, req CreateAndUpdateQueuedEma
 func (service *Service) Update(ctx context.Context, req CreateAndUpdateQueuedEmailRequest) error {
 	_, err := service.repository.FindByID(ctx, req.Id)
 	if errors.Is(err, errNotFound) {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("message/queuedemail", "Update", err)
 	}
 	account, err := (&emailaccount.Service{}).GetCredentials(ctx, req.EmailAccountId)
 	if err != nil {
 		return err
 	}
-	email := newEntity(req.Id, req.To, req.ToName, req.ReplyTo, req.ReplyToName, req.Priority, req.Cc, req.Bcc, req.Subject, req.Body, req.SentTries, req.SendTime, req.EmailAccountId)
+	email := entityFromRequest(req)
 	email.From, email.FromName = account.Email, account.DisplayName
 	if err := service.repository.Update(ctx, email); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("message/queuedemail", "Update", err)
 	}
 	return nil
 }
@@ -74,10 +73,10 @@ func (service *Service) Update(ctx context.Context, req CreateAndUpdateQueuedEma
 func (service *Service) Delete(ctx context.Context, ids []string) error {
 	rows, err := service.repository.Delete(ctx, ids)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("message/queuedemail", "Delete", err)
 	}
 	if rows == 0 {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	return nil
 }
@@ -88,7 +87,7 @@ func (service *Service) Delete(ctx context.Context, ids []string) error {
 func (service *Service) Query(ctx context.Context, req QueryQueuedEmailRequest) ([]QueuedEmailResponse, int64, error) {
 	emails, total, err := service.repository.List(ctx, listOptions(req))
 	if err != nil {
-		return nil, 0, logDatabaseError(err)
+		return nil, 0, utils.LogDatabaseError("message/queuedemail", "Query", err)
 	}
 	return fromEntities(emails), total, nil
 }
@@ -99,7 +98,7 @@ func (service *Service) Query(ctx context.Context, req QueryQueuedEmailRequest) 
 func (service *Service) Pending(ctx context.Context, req QueryQueuedEmailRequest) ([]Delivery, int64, error) {
 	emails, total, err := service.repository.List(ctx, listOptions(req))
 	if err != nil {
-		return nil, 0, logDatabaseError(err)
+		return nil, 0, utils.LogDatabaseError("message/queuedemail", "Pending", err)
 	}
 	result := make([]Delivery, 0, len(emails))
 	for _, email := range emails {
@@ -113,7 +112,7 @@ func (service *Service) Pending(ctx context.Context, req QueryQueuedEmailRequest
 // 定时任务只更新发送时间和重试次数，其他邮件内容保持不变。
 func (service *Service) UpdateDelivery(ctx context.Context, id int64, isSend bool, sendTime *model.Time, sentTries int32) error {
 	if err := service.repository.UpdateDelivery(ctx, id, isSend, sendTime, sentTries); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("message/queuedemail", "UpdateDelivery", err)
 	}
 	return nil
 }
@@ -166,15 +165,27 @@ func generateVerifyCode() (int, error) {
 	}
 	return int(value.Int64()) + 100000, nil
 }
-func newEntity(id int64, to, toName, replyTo, replyToName string, priority int32, cc, bcc, subject, body string, tries int32, sendTime *model.Time, accountId int64) *QueuedEmail {
-	email := &QueuedEmail{To: to, ToName: toName, ReplyTo: replyTo, ReplyToName: replyToName, Priority: priority, Cc: cc, Bcc: bcc, Subject: subject, Body: body, SentTries: tries, SendTime: sendTime, EmailAccountId: accountId}
+func entityFromRequest(req CreateAndUpdateQueuedEmailRequest) *QueuedEmail {
+	id := req.Id
 	if id == 0 {
 		id = int64(utils.GenerateID())
 	}
-	email.Id = id
-	return email
+	return &QueuedEmail{
+		RootKey:        model.RootKey{Id: id},
+		To:             req.To,
+		ToName:         req.ToName,
+		ReplyTo:        req.ReplyTo,
+		ReplyToName:    req.ReplyToName,
+		Priority:       req.Priority,
+		Cc:             req.Cc,
+		Bcc:            req.Bcc,
+		Subject:        req.Subject,
+		Body:           req.Body,
+		SentTries:      req.SentTries,
+		SendTime:       req.SendTime,
+		EmailAccountId: req.EmailAccountId,
+	}
 }
 func listOptions(req QueryQueuedEmailRequest) queryOptions {
-	return queryOptions{Id: req.Id, MaxTries: req.MaxTries, EmailAccountId: req.EmailAccountId, To: req.To, IsSend: req.IsSend, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.PageSize * (req.PageIndex - 1)}
+	return queryOptions{Id: req.Id, MaxTries: req.MaxTries, EmailAccountId: req.EmailAccountId, To: req.To, IsSend: req.IsSend, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.Offset()}
 }
-func logDatabaseError(err error) error { global.Logger.Error("db error: ", zap.Error(err)); return err }

@@ -7,10 +7,8 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/routeauth"
 )
 
-type MessageTemplateRouter struct{}
-
-func (a *MessageTemplateRouter) InitMessageTemplateRouter(Router *routeauth.Group) {
-	messageTemplateRouter := Router.Group("email-message-template", middleware.LogModule("message", "email-message-template"), middleware.OperationRecord())
+func RegisterTemplate(routes *routeauth.Group) {
+	messageTemplateRouter := routes.Group("email-message-template", middleware.LogModule("message", "email-message-template"), middleware.OperationRecord())
 	messageTemplateHandler := emailtemplate.Handler{}
 	{
 		messageTemplateRouter.POST("create", routeauth.Require(permission.MsgTemplateAdd), middleware.LogAction("创建邮件模板"), messageTemplateHandler.Create)

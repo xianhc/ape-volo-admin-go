@@ -11,10 +11,7 @@ var writer logqueue.Queue[ScheduledJobLog]
 //
 // 写入失败不改变作业执行结果。
 func StartWriter(options logqueue.Options) error {
-	return writer.Start(options, func(ctx context.Context, entries []ScheduledJobLog) logqueue.Result {
-		r := (repository{}).CreateBatch(ctx, entries)
-		return logqueue.Result{Persisted: r.Persisted, Failed: r.Failed, Unknown: r.Unknown, Remaining: r.Remaining}
-	})
+	return writer.Start(options, (repository{}).CreateBatch)
 }
 
 // StopWriter 关闭作业日志入口并等待排空。

@@ -7,10 +7,8 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/routeauth"
 )
 
-type ScheduledJobLogRouter struct{}
-
-func (t *ScheduledJobLogRouter) InitScheduledJobLogRouter(Router *routeauth.Group) {
-	taskLogRouter := Router.Group("job-log", middleware.LogModule("log", "job-log"), middleware.OperationRecord())
+func registerScheduledJobLog(routes *routeauth.Group) {
+	taskLogRouter := routes.Group("job-log", middleware.LogModule("log", "job-log"), middleware.OperationRecord())
 	taskLogHandler := scheduledjoblog.Handler{}
 	{
 		taskLogRouter.GET("get-list", routeauth.Require(permission.SysScheduledJobLogList), middleware.LogAction("查询作业日志"), taskLogHandler.Query)

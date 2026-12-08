@@ -6,9 +6,9 @@ import (
 	"strconv"
 
 	"github.com/xianhc/ape-volo-admin-go/internal/global"
+	"github.com/xianhc/ape-volo-admin-go/internal/model"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/excel"
-	"go.uber.org/zap"
 )
 
 // Service 实现部门树、删除校验、查询和导出业务。
@@ -22,7 +22,7 @@ type Service struct{ repository repository }
 func (service *Service) Create(ctx context.Context, req CreateAndUpdateDepartmentRequest) error {
 	exists, err := service.repository.ExistsByName(ctx, req.Name)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("organization/department", "Create", err)
 	}
 	if exists {
 		return errors.New("部门名称=>" + req.Name + "=>已存在!")
@@ -30,7 +30,7 @@ func (service *Service) Create(ctx context.Context, req CreateAndUpdateDepartmen
 	if req.ParentId != nil && *req.ParentId != 0 {
 		exists, err := service.repository.ParentExists(ctx, *req.ParentId)
 		if err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("organization/department", "Create", err)
 		}
 		if !exists {
 			return errors.New("上级部门不存在")
@@ -45,15 +45,15 @@ func (service *Service) Create(ctx context.Context, req CreateAndUpdateDepartmen
 func (service *Service) Update(ctx context.Context, req CreateAndUpdateDepartmentRequest) error {
 	old, err := service.repository.FindByID(ctx, req.Id)
 	if errors.Is(err, errNotFound) {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("organization/department", "Update", err)
 	}
 	if old.Name != req.Name {
 		exists, err := service.repository.ExistsByName(ctx, req.Name)
 		if err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("organization/department", "Update", err)
 		}
 		if exists {
 			return errors.New("部门名称=>" + req.Name + "=>已存在!")
@@ -68,25 +68,25 @@ func (service *Service) Update(ctx context.Context, req CreateAndUpdateDepartmen
 func (service *Service) Delete(ctx context.Context, ids []int64) error {
 	allIds, err := service.GetChildrenIDs(ctx, ids)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("organization/department", "Delete", err)
 	}
 	departments, err := service.repository.FindByIDs(ctx, allIds)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("organization/department", "Delete", err)
 	}
 	if len(departments) == 0 {
 		return errors.New("数据不存在")
 	}
 	used, err := service.repository.HasUsers(ctx, allIds)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("organization/department", "Delete", err)
 	}
 	if used {
 		return errors.New("存在用户关联，请解除后再试！")
 	}
 	used, err = service.repository.HasRoles(ctx, allIds)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("organization/department", "Delete", err)
 	}
 	if used {
 		return errors.New("存在角色关联，请解除后再试！")
@@ -132,7 +132,7 @@ func (service *Service) Query(ctx context.Context, req QueryDepartmentRequest) (
 	options.Paginate = req.ParentId == nil
 	departments, total, err := service.repository.List(ctx, options)
 	if err != nil {
-		return nil, 0, logDatabaseError(err)
+		return nil, 0, utils.LogDatabaseError("organization/department", "Query", err)
 	}
 	ids := make([]int64, 0, len(departments))
 	for _, department := range departments {
@@ -140,7 +140,7 @@ func (service *Service) Query(ctx context.Context, req QueryDepartmentRequest) (
 	}
 	parentIds, err := service.repository.ParentIDs(ctx, ids)
 	if err != nil {
-		return nil, 0, logDatabaseError(err)
+		return nil, 0, utils.LogDatabaseError("organization/department", "Query", err)
 	}
 	has := make(map[int64]struct{}, len(parentIds))
 	for _, id := range parentIds {
@@ -160,7 +160,7 @@ func (service *Service) Query(ctx context.Context, req QueryDepartmentRequest) (
 func (service *Service) All(ctx context.Context) ([]DepartmentResponse, error) {
 	departments, err := service.repository.All(ctx)
 	if err != nil {
-		return nil, logDatabaseError(err)
+		return nil, utils.LogDatabaseError("organization/department", "All", err)
 	}
 	return FromEntities(departments), nil
 }
@@ -171,7 +171,7 @@ func (service *Service) All(ctx context.Context) ([]DepartmentResponse, error) {
 func (service *Service) Download(ctx context.Context, req QueryDepartmentRequest) (filePath, fileName string, err error) {
 	departments, err := service.repository.FindAll(ctx, listOptions(req))
 	if err != nil {
-		return "", "", logDatabaseError(err)
+		return "", "", utils.LogDatabaseError("organization/department", "Download", err)
 	}
 	file := excel.NewFile("Depts")
 	defer func() { _ = file.Close() }()
@@ -201,6 +201,5 @@ func listOptions(req QueryDepartmentRequest) queryOptions {
 	if name == "" {
 		name = req.DeptName
 	}
-	return queryOptions{Name: name, Enabled: req.Enabled, ParentId: req.ParentId, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.PageSize * (req.PageIndex - 1)}
+	return queryOptions{Name: name, Enabled: req.Enabled, ParentId: req.ParentId, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.Offset()}
 }
-func logDatabaseError(err error) error { global.Logger.Error("db error: ", zap.Error(err)); return err }

@@ -7,10 +7,8 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/routeauth"
 )
 
-type AppSecretRouter struct{}
-
-func (s *AppSecretRouter) InitAppSecretRouter(Router *routeauth.Group) {
-	appSecretRouter := Router.Group("app-secret", middleware.LogModule("system", "app-secret"), middleware.OperationRecord())
+func registerAppSecret(routes *routeauth.Group) {
+	appSecretRouter := routes.Group("app-secret", middleware.LogModule("system", "app-secret"), middleware.OperationRecord())
 	appSecretHandler := appsecret.Handler{}
 	{
 		appSecretRouter.POST("create", routeauth.Require(permission.SysAppSecretAdd), middleware.LogAction("创建应用密钥"), appSecretHandler.Create)

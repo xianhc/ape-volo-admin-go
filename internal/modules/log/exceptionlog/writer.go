@@ -11,10 +11,7 @@ var writer logqueue.Queue[ExceptionLog]
 //
 // 不与操作日志共享容量。
 func StartWriter(options logqueue.Options) error {
-	return writer.Start(options, func(ctx context.Context, entries []ExceptionLog) logqueue.Result {
-		r := (repository{}).CreateBatch(ctx, entries)
-		return logqueue.Result{Persisted: r.Persisted, Failed: r.Failed, Unknown: r.Unknown, Remaining: r.Remaining}
-	})
+	return writer.Start(options, (repository{}).CreateBatch)
 }
 
 // StopWriter 关闭异常日志入口并等待排空。

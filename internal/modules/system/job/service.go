@@ -9,6 +9,7 @@ import (
 
 	"github.com/xianhc/ape-volo-admin-go/internal/global"
 	jobmodule "github.com/xianhc/ape-volo-admin-go/internal/job"
+	"github.com/xianhc/ape-volo-admin-go/internal/model"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/excel"
 	timerutil "github.com/xianhc/ape-volo-admin-go/internal/utils/timer"
@@ -52,7 +53,7 @@ func (service *Service) create(ctx context.Context, req CreateAndUpdateJobReques
 		}
 	}
 	if err := service.repository.Create(ctx, task); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/job", "create", err)
 	}
 	return nil
 }
@@ -70,10 +71,10 @@ func (service *Service) Update(ctx context.Context, req CreateAndUpdateJobReques
 func (service *Service) update(ctx context.Context, req CreateAndUpdateJobRequest) error {
 	_, err := service.repository.FindByID(ctx, req.Id)
 	if errors.Is(err, errNotFound) {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/job", "update", err)
 	}
 	task := entityFromRequest(req)
 	if err := service.validateUnique(ctx, *task); err != nil {
@@ -85,7 +86,7 @@ func (service *Service) update(ctx context.Context, req CreateAndUpdateJobReques
 		}
 	}
 	if err := service.repository.Update(ctx, task); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/job", "update", err)
 	}
 	return nil
 }
@@ -100,7 +101,7 @@ func (service *Service) Delete(ctx context.Context, ids []string) error {
 func (service *Service) delete(ctx context.Context, ids []string) error {
 	tasks, err := service.repository.FindByIDs(ctx, ids)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/job", "delete", err)
 	}
 	if len(tasks) == 0 {
 		return errors.New("数据不存在")
@@ -122,7 +123,7 @@ func (service *Service) delete(ctx context.Context, ids []string) error {
 func (service *Service) Query(ctx context.Context, req QueryJobRequest) ([]JobResponse, int64, error) {
 	tasks, total, err := service.repository.List(ctx, listOptions(req))
 	if err != nil {
-		return nil, 0, logDatabaseError(err)
+		return nil, 0, utils.LogDatabaseError("system/job", "Query", err)
 	}
 	result := make([]JobResponse, 0, len(tasks))
 	for _, task := range tasks {
@@ -137,7 +138,7 @@ func (service *Service) Query(ctx context.Context, req QueryJobRequest) ([]JobRe
 func (service *Service) All(ctx context.Context) ([]JobResponse, error) {
 	tasks, err := service.repository.FindAll(ctx, queryOptions{})
 	if err != nil {
-		return nil, logDatabaseError(err)
+		return nil, utils.LogDatabaseError("system/job", "All", err)
 	}
 	result := make([]JobResponse, 0, len(tasks))
 	for _, task := range tasks {
@@ -152,7 +153,7 @@ func (service *Service) All(ctx context.Context) ([]JobResponse, error) {
 func (service *Service) Definitions(ctx context.Context) ([]jobmodule.Definition, error) {
 	tasks, err := service.repository.FindAll(ctx, queryOptions{})
 	if err != nil {
-		return nil, logDatabaseError(err)
+		return nil, utils.LogDatabaseError("system/job", "Definitions", err)
 	}
 	result := make([]jobmodule.Definition, 0, len(tasks))
 	for _, task := range tasks {
@@ -167,7 +168,7 @@ func (service *Service) Definitions(ctx context.Context) ([]jobmodule.Definition
 func (service *Service) Download(ctx context.Context, req QueryJobRequest) (filePath, fileName string, err error) {
 	tasks, err := service.repository.FindAll(ctx, listOptions(req))
 	if err != nil {
-		return "", "", logDatabaseError(err)
+		return "", "", utils.LogDatabaseError("system/job", "Download", err)
 	}
 	file := excel.NewFile("Tasks")
 	defer func() { _ = file.Close() }()
@@ -210,10 +211,10 @@ func (service *Service) Execute(ctx context.Context, id int64) error {
 func (service *Service) execute(ctx context.Context, id int64) error {
 	task, err := service.repository.FindByID(ctx, id)
 	if errors.Is(err, errNotFound) {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/job", "execute", err)
 	}
 	if global.Timer.GetTaskStatus(task.Id) != timerutil.TriggerStateNone {
 		return errors.New("已有调度计划，请使用恢复或重新调度。")
@@ -224,7 +225,7 @@ func (service *Service) execute(ctx context.Context, id int64) error {
 	}
 	if !task.Enabled {
 		if err := service.repository.SetEnabled(ctx, task.Id, true); err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("system/job", "execute", err)
 		}
 		definition.Enabled = true
 	}
@@ -241,10 +242,10 @@ func (service *Service) Pause(ctx context.Context, id int64) error {
 func (service *Service) pause(ctx context.Context, id int64) error {
 	task, err := service.repository.FindByID(ctx, id)
 	if errors.Is(err, errNotFound) {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/job", "pause", err)
 	}
 	if global.Timer.GetTaskStatus(task.Id) == timerutil.TriggerStateNormal && global.Timer.StopTask(task.Id) {
 		return nil
@@ -262,10 +263,10 @@ func (service *Service) Resume(ctx context.Context, id int64) error {
 func (service *Service) resume(ctx context.Context, id int64) error {
 	task, err := service.repository.FindByID(ctx, id)
 	if errors.Is(err, errNotFound) {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/job", "resume", err)
 	}
 	if global.Timer.GetTaskStatus(task.Id) == timerutil.TriggerStatePaused && global.Timer.StartTask(task.Id) {
 		return nil
@@ -280,10 +281,10 @@ func (service *Service) Stop(ctx context.Context, id int64) error {
 	return utils.InTransaction(ctx, func(ctx context.Context) error {
 		task, err := service.repository.FindByID(ctx, id)
 		if errors.Is(err, errNotFound) {
-			return errors.New("数据不存在或您无权查看！")
+			return model.ErrRecordUnavailable
 		}
 		if err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("system/job", "Stop", err)
 		}
 		if !global.Timer.DeleteByID(task.Id) {
 			return errors.New("停止调度失败，作业配置已保留，请重试。")
@@ -302,10 +303,10 @@ func (service *Service) Restart(ctx context.Context, id int64) error {
 	if err := utils.InTransaction(ctx, func(ctx context.Context) error {
 		task, err := service.repository.FindByID(ctx, id)
 		if errors.Is(err, errNotFound) {
-			return errors.New("数据不存在或您无权查看！")
+			return model.ErrRecordUnavailable
 		}
 		if err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("system/job", "Restart", err)
 		}
 		definition := definitionFromEntity(task)
 		definition.Enabled = true
@@ -313,7 +314,7 @@ func (service *Service) Restart(ctx context.Context, id int64) error {
 			return err
 		}
 		if err := service.repository.SetEnabled(ctx, task.Id, true); err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("system/job", "Restart", err)
 		}
 		return nil
 	}); err != nil {
@@ -423,23 +424,22 @@ func entityFromRequest(req CreateAndUpdateJobRequest) *Job {
 	return task
 }
 func listOptions(req QueryJobRequest) queryOptions {
-	return queryOptions{JobName: req.JobName, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.PageSize * (req.PageIndex - 1)}
+	return queryOptions{JobName: req.JobName, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.Offset()}
 }
 func (service *Service) validateUnique(ctx context.Context, task Job) error {
 	exists, err := service.repository.ExistsByName(ctx, task.JobName, task.Id)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/job", "validateUnique", err)
 	}
 	if exists {
 		return errors.New("任务名称=>" + task.JobName + "=>已存在!")
 	}
 	exists, err = service.repository.ExistsByExecution(ctx, task.AssemblyName, task.ClassName, task.Id)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/job", "validateUnique", err)
 	}
 	if exists {
 		return errors.New("执行类=>" + task.ClassName + "=>已存在!")
 	}
 	return nil
 }
-func logDatabaseError(err error) error { global.Logger.Error("db error: ", zap.Error(err)); return err }

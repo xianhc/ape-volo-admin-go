@@ -8,10 +8,8 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/routeauth"
 )
 
-type MenuRouter struct{}
-
-func (s *MenuRouter) InitMenuRouter(Router *routeauth.Group) {
-	menuRouter := Router.Group("menu", middleware.LogModule("identity", "menu"), middleware.OperationRecord())
+func registerMenu(routes *routeauth.Group) {
+	menuRouter := routes.Group("menu", middleware.LogModule("identity", "menu"), middleware.OperationRecord())
 	menuHandler := menu.Handler{}
 	{
 		menuRouter.POST("create", routeauth.Require(permission.SysMenuAdd), middleware.LogAction("创建菜单"), menuHandler.Create)

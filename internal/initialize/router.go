@@ -13,6 +13,7 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/middleware"
 	"github.com/xianhc/ape-volo-admin-go/internal/routeauth"
 	"github.com/xianhc/ape-volo-admin-go/internal/router"
+	"github.com/xianhc/ape-volo-admin-go/internal/router/auth"
 )
 
 // Routers 初始化总路由
@@ -73,8 +74,6 @@ func Routers() (*gin.Engine, func(), error) {
 		global.Logger.Warn("设置受信代理失败: " + err.Error())
 	}
 
-	authorizationRouter := router.RouterGroupApp.Authorization
-
 	Router.StaticFS(global.Config.Local.Path, http.Dir(global.Config.Local.StorePath))
 	Router.Use(middleware.RequestID())
 	rateLimit, closeRateLimit, err := middleware.IpLimit()
@@ -96,13 +95,13 @@ func Routers() (*gin.Engine, func(), error) {
 	PublicGroup := Router.Group(global.Config.System.RouterPrefix)
 	{
 		// 验证码、登录、刷新令牌：匿名可访问，但与其他接口同属 `/api/auth/*`
-		authorizationRouter.InitAuthorizationRouterAllowAnonymous(PublicGroup)
+		auth.RegisterPublic(PublicGroup)
 	}
 	PrivateGroup := Router.Group(global.Config.System.RouterPrefix)
 	PrivateGroup.Use(middleware.JWTAuth()).Use(middleware.PermissionHandler()).Use(middleware.Transaction())
 	privateRoutes := routeauth.NewGroup(PrivateGroup)
 	{
-		router.RouterGroupApp.InitPrivate(privateRoutes)
+		router.RegisterPrivate(privateRoutes)
 	}
 	// 启动自检：routeauth 声明的路由必须真实存在。
 	validatePermissionRoutes(Router)

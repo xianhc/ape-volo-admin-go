@@ -4,10 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"github.com/xianhc/ape-volo-admin-go/internal/global"
+	"github.com/xianhc/ape-volo-admin-go/internal/model"
 	"github.com/xianhc/ape-volo-admin-go/internal/modules/system/setting"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils"
-	"go.uber.org/zap"
 )
 
 // Service 实现邮件账户的业务规则。
@@ -21,14 +20,14 @@ type Service struct{ repository repository }
 func (service *Service) Create(ctx context.Context, req CreateAndUpdateAccountRequest) error {
 	exists, err := service.repository.ExistsByEmail(ctx, req.Email)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("message/emailaccount", "Create", err)
 	}
 	if exists {
 		return errors.New("邮箱账户=>" + req.Email + "=>已存在!")
 	}
 	account := newEntity(req.Id, req.Email, req.DisplayName, req.Host, req.Port, req.UserName, req.Password, req.EnableSsl, req.UseDefaultCredentials)
 	if err := service.repository.Create(ctx, account); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("message/emailaccount", "Create", err)
 	}
 	return nil
 }
@@ -39,15 +38,15 @@ func (service *Service) Create(ctx context.Context, req CreateAndUpdateAccountRe
 func (service *Service) Update(ctx context.Context, req CreateAndUpdateAccountRequest) error {
 	old, err := service.repository.FindByID(ctx, req.Id)
 	if errors.Is(err, errNotFound) {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("message/emailaccount", "Update", err)
 	}
 	if old.Email != req.Email {
 		exists, err := service.repository.ExistsByEmail(ctx, req.Email)
 		if err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("message/emailaccount", "Update", err)
 		}
 		if exists {
 			return errors.New("邮箱账户=>" + req.Email + "=>已存在!")
@@ -59,7 +58,7 @@ func (service *Service) Update(ctx context.Context, req CreateAndUpdateAccountRe
 	}
 	account := newEntity(req.Id, req.Email, req.DisplayName, req.Host, req.Port, req.UserName, password, req.EnableSsl, req.UseDefaultCredentials)
 	if err := service.repository.Update(ctx, account); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("message/emailaccount", "Update", err)
 	}
 	return nil
 }
@@ -70,10 +69,10 @@ func (service *Service) Update(ctx context.Context, req CreateAndUpdateAccountRe
 func (service *Service) Delete(ctx context.Context, ids []string) error {
 	rows, err := service.repository.Delete(ctx, ids)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("message/emailaccount", "Delete", err)
 	}
 	if rows == 0 {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	return nil
 }
@@ -84,7 +83,7 @@ func (service *Service) Delete(ctx context.Context, ids []string) error {
 func (service *Service) Query(ctx context.Context, req QueryAccountRequest) ([]AccountResponse, int64, error) {
 	accounts, total, err := service.repository.List(ctx, listOptions(req))
 	if err != nil {
-		return nil, 0, logDatabaseError(err)
+		return nil, 0, utils.LogDatabaseError("message/emailaccount", "Query", err)
 	}
 	return fromEntities(accounts), total, nil
 }
@@ -95,7 +94,7 @@ func (service *Service) Query(ctx context.Context, req QueryAccountRequest) ([]A
 func (service *Service) All(ctx context.Context) ([]AccountResponse, error) {
 	accounts, err := service.repository.All(ctx)
 	if err != nil {
-		return nil, logDatabaseError(err)
+		return nil, utils.LogDatabaseError("message/emailaccount", "All", err)
 	}
 	return fromEntities(accounts), nil
 }
@@ -113,7 +112,7 @@ func (service *Service) GetCredentials(ctx context.Context, id int64) (Credentia
 	}
 	account, err := service.repository.FindByID(ctx, id)
 	if err != nil {
-		return Credentials{}, logDatabaseError(err)
+		return Credentials{}, utils.LogDatabaseError("message/emailaccount", "GetCredentials", err)
 	}
 	return Credentials{Id: account.Id, Email: account.Email, DisplayName: account.DisplayName, Password: account.Password, Host: account.Host, Port: account.Port, EnableSSL: account.EnableSsl}, nil
 }
@@ -127,6 +126,5 @@ func newEntity(id int64, email, displayName, host string, port int32, username, 
 	return account
 }
 func listOptions(req QueryAccountRequest) queryOptions {
-	return queryOptions{Email: req.Email, DisplayName: req.DisplayName, UserName: req.UserName, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.PageSize * (req.PageIndex - 1)}
+	return queryOptions{Email: req.Email, DisplayName: req.DisplayName, UserName: req.UserName, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.Offset()}
 }
-func logDatabaseError(err error) error { global.Logger.Error("db error: ", zap.Error(err)); return err }

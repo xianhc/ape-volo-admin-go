@@ -8,6 +8,7 @@ import (
 
 	"github.com/xianhc/ape-volo-admin-go/internal/global"
 	"github.com/xianhc/ape-volo-admin-go/internal/global/constants/rolecode"
+	"github.com/xianhc/ape-volo-admin-go/internal/model"
 	"github.com/xianhc/ape-volo-admin-go/internal/modules/authorization/session"
 	"github.com/xianhc/ape-volo-admin-go/internal/modules/identity/role"
 	"github.com/xianhc/ape-volo-admin-go/internal/modules/organization/department"
@@ -41,7 +42,7 @@ func (service *Service) create(ctx context.Context, req CreateAndUpdateUserReque
 	user := newUser(req.Id, req.UserName, req.NickName, req.Email, req.Enabled, req.Phone, req.GenderCode, req.Dept.Id)
 	user.Password = utils.BcryptHash(defaultPassword())
 	if err := service.repository.Create(ctx, user, referenceIDs(req.Positions), referenceIDs(req.Roles)); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("identity/user", "create", err)
 	}
 	service.revoke(ctx, user.Id, "修改用户后撤销会话失败")
 	return nil
@@ -59,7 +60,7 @@ func (service *Service) update(ctx context.Context, req CreateAndUpdateUserReque
 	if errors.Is(err, errNotFound) {
 		return errors.New("数据不存在")
 	} else if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("identity/user", "update", err)
 	}
 	if old.DeptId != req.Dept.Id || !sameRoleIDs(old.Roles, referenceIDs(req.Roles)) {
 		if err := requireAdmin(ctx); err != nil {
@@ -71,7 +72,7 @@ func (service *Service) update(ctx context.Context, req CreateAndUpdateUserReque
 	}
 	user := newUser(req.Id, req.UserName, req.NickName, req.Email, req.Enabled, req.Phone, req.GenderCode, req.Dept.Id)
 	if err := service.repository.Update(ctx, user, referenceIDs(req.Positions), referenceIDs(req.Roles)); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("identity/user", "update", err)
 	}
 	service.revoke(ctx, user.Id, "修改用户后撤销会话失败")
 	return nil
@@ -90,13 +91,13 @@ func (service *Service) delete(ctx context.Context, ids []string, currentUserId 
 	}
 	users, err := service.repository.FindByIDs(ctx, ids)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("identity/user", "delete", err)
 	}
 	if len(users) == 0 {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	if _, err = service.repository.Delete(ctx, ids); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("identity/user", "delete", err)
 	}
 	for _, user := range users {
 		service.revoke(ctx, user.Id, "删除用户后撤销会话失败")
@@ -114,7 +115,7 @@ func (service *Service) Query(ctx context.Context, req QueryUserRequest) ([]User
 	}
 	users, total, err := service.repository.List(ctx, options)
 	if err != nil {
-		return nil, 0, logDatabaseError(err)
+		return nil, 0, utils.LogDatabaseError("identity/user", "Query", err)
 	}
 	return fromEntities(users), total, nil
 }
@@ -129,7 +130,7 @@ func (service *Service) Download(ctx context.Context, req QueryUserRequest) (fil
 	}
 	users, err := service.repository.FindAll(ctx, options)
 	if err != nil {
-		return "", "", logDatabaseError(err)
+		return "", "", utils.LogDatabaseError("identity/user", "Download", err)
 	}
 	file := excel.NewFile("Users")
 	defer func() { _ = file.Close() }()
@@ -160,10 +161,10 @@ func (service *Service) Download(ctx context.Context, req QueryUserRequest) (fil
 func (service *Service) AuthByName(ctx context.Context, name string) (UserResponse, string, error) {
 	user, err := service.repository.FindByName(ctx, name)
 	if errors.Is(err, errNotFound) {
-		return UserResponse{}, "", errors.New("数据不存在或您无权查看！")
+		return UserResponse{}, "", model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return UserResponse{}, "", logDatabaseError(err)
+		return UserResponse{}, "", utils.LogDatabaseError("identity/user", "AuthByName", err)
 	}
 	return fromEntity(user), user.Password, nil
 }
@@ -174,16 +175,16 @@ func (service *Service) AuthByName(ctx context.Context, name string) (UserRespon
 func (service *Service) AuthByID(ctx context.Context, id int64) (UserResponse, string, error) {
 	user, err := service.repository.FindByID(ctx, id, true, true)
 	if errors.Is(err, errNotFound) {
-		return UserResponse{}, "", errors.New("数据不存在或您无权查看！")
+		return UserResponse{}, "", model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return UserResponse{}, "", logDatabaseError(err)
+		return UserResponse{}, "", utils.LogDatabaseError("identity/user", "AuthByID", err)
 	}
 	return fromEntity(user), user.Password, nil
 }
 
 func (service *Service) listOptions(ctx context.Context, req QueryUserRequest) (queryOptions, error) {
-	options := queryOptions{Id: req.Id, UserName: req.UserName, NickName: req.NickName, KeyWords: req.KeyWords, Enabled: req.Enabled, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.PageSize * (req.PageIndex - 1)}
+	options := queryOptions{Id: req.Id, UserName: req.UserName, NickName: req.NickName, KeyWords: req.KeyWords, Enabled: req.Enabled, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.Offset()}
 	if req.DepartmentIdArray != "" {
 		for _, raw := range strings.Split(req.DepartmentIdArray, ",") {
 			id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
@@ -206,7 +207,7 @@ func (service *Service) validateUnique(ctx context.Context, userName, nickName, 
 	for _, check := range checks {
 		total, err := service.repository.CountByField(ctx, check.field, check.value, exclude)
 		if err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("identity/user", "validateUnique", err)
 		}
 		if total > 0 {
 			return errors.New(check.label + "=>" + check.value + "=>已存在!")
@@ -265,4 +266,3 @@ func requireAdmin(ctx context.Context) error {
 	}
 	return nil
 }
-func logDatabaseError(err error) error { global.Logger.Error("db error: ", zap.Error(err)); return err }

@@ -10,11 +10,11 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/global"
 	"github.com/xianhc/ape-volo-admin-go/internal/global/constants/cachePrefix"
 	"github.com/xianhc/ape-volo-admin-go/internal/global/constants/rolecode"
+	"github.com/xianhc/ape-volo-admin-go/internal/model"
 	"github.com/xianhc/ape-volo-admin-go/internal/payloads/response"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/excel"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/querycache"
-	"go.uber.org/zap"
 )
 
 // Service 实现菜单校验、树查询、用户路由和导出业务。
@@ -43,7 +43,7 @@ func (service *Service) Create(ctx context.Context, req CreateAndUpdateMenuReque
 	}
 	if req.ParentId != nil && *req.ParentId > 0 {
 		if _, err := service.repository.FindByID(ctx, *req.ParentId); err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("identity/menu", "Create", err)
 		}
 	}
 	return service.repository.Create(ctx, entityFromRequest(req))
@@ -55,10 +55,10 @@ func (service *Service) Create(ctx context.Context, req CreateAndUpdateMenuReque
 func (service *Service) Update(ctx context.Context, req CreateAndUpdateMenuRequest) error {
 	old, err := service.repository.FindByID(ctx, req.Id)
 	if errors.Is(err, errNotFound) {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("identity/menu", "Update", err)
 	}
 	if old.AuthCode != req.AuthCode || (old.AuthCode != "" && (old.MenuType != req.MenuType || old.Enabled != req.Enabled)) {
 		if err := requireAdmin(ctx); err != nil {
@@ -92,7 +92,7 @@ func (service *Service) Delete(ctx context.Context, ids []int64) error {
 func (service *Service) Query(ctx context.Context, req QueryMenuRequest) ([]MenuResponse, int64, error) {
 	menus, err := service.repository.Query(ctx, req.Title, req.ParentId, req.CreateTime)
 	if err != nil {
-		return nil, 0, logDatabaseError(err)
+		return nil, 0, utils.LogDatabaseError("identity/menu", "Query", err)
 	}
 	if err := service.fillHasChildren(ctx, menus); err != nil {
 		return nil, 0, err
@@ -110,7 +110,7 @@ func (service *Service) Query(ctx context.Context, req QueryMenuRequest) ([]Menu
 func (service *Service) Download(ctx context.Context, req QueryMenuRequest) (filePath, fileName string, err error) {
 	menus, err := service.repository.Query(ctx, req.Title, req.ParentId, req.CreateTime)
 	if err != nil {
-		return "", "", logDatabaseError(err)
+		return "", "", utils.LogDatabaseError("identity/menu", "Download", err)
 	}
 	file := excel.NewFile("Menus")
 	defer func() { _ = file.Close() }()
@@ -169,7 +169,7 @@ func (service *Service) AllTree(ctx context.Context) ([]MenuResponse, error) {
 	}
 	menus, err := service.repository.All(ctx)
 	if err != nil {
-		return nil, logDatabaseError(err)
+		return nil, utils.LogDatabaseError("identity/menu", "AllTree", err)
 	}
 	grouped := groupMenus(menus)
 	roots := grouped[0]
@@ -210,7 +210,7 @@ func (service *Service) fillHasChildren(ctx context.Context, menus []Menu) error
 	}
 	parents, err := service.repository.ParentIDs(ctx, ids)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("identity/menu", "fillHasChildren", err)
 	}
 	has := make(map[int64]struct{}, len(parents))
 	for _, id := range parents {
@@ -234,7 +234,7 @@ func (service *Service) validate(ctx context.Context, title, authCode, component
 		}
 		total, err := service.repository.CountByField(ctx, check.field, check.value)
 		if err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("identity/menu", "validate", err)
 		}
 		if total > 0 {
 			return errors.New(check.message)
@@ -312,7 +312,6 @@ func buildRouteTree(menus []Menu) []response.TreeMenuVo {
 	}
 	return result
 }
-func logDatabaseError(err error) error { global.Logger.Error("db error: ", zap.Error(err)); return err }
 
 func requireAdmin(ctx context.Context) error {
 	if !utils.HasRole(ctx, rolecode.Admin) {

@@ -7,10 +7,8 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/routeauth"
 )
 
-type DeptRouter struct{}
-
-func (d *DeptRouter) InitDeptRouter(Router *routeauth.Group) {
-	deptRouter := Router.Group("department", middleware.LogModule("organization", "department"), middleware.OperationRecord())
+func registerDepartment(routes *routeauth.Group) {
+	deptRouter := routes.Group("department", middleware.LogModule("organization", "department"), middleware.OperationRecord())
 	departmentHandler := department.Handler{}
 	{
 		deptRouter.POST("create", routeauth.Require(permission.SysDeptAdd), middleware.LogAction("创建部门"), departmentHandler.Create)

@@ -4,10 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/xianhc/ape-volo-admin-go/internal/global"
 	"github.com/xianhc/ape-volo-admin-go/internal/model"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils"
-	"go.uber.org/zap"
 )
 
 // Service 实现邮件模板的业务规则。
@@ -21,14 +19,14 @@ type Service struct{ repository repository }
 func (service *Service) Create(ctx context.Context, req CreateAndUpdateTemplateRequest) error {
 	exists, err := service.repository.ExistsByName(ctx, req.Name)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("message/emailtemplate", "Create", err)
 	}
 	if exists {
 		return errors.New("模板名称=>" + req.Name + "=>已存在!")
 	}
 	template := newEntity(req.Id, req.Name, req.BccEmailAddresses, req.Subject, req.Body, req.Enabled, req.EmailAccountId)
 	if err := service.repository.Create(ctx, template); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("message/emailtemplate", "Create", err)
 	}
 	return nil
 }
@@ -39,15 +37,15 @@ func (service *Service) Create(ctx context.Context, req CreateAndUpdateTemplateR
 func (service *Service) Update(ctx context.Context, req CreateAndUpdateTemplateRequest) error {
 	old, err := service.repository.FindByID(ctx, req.Id)
 	if errors.Is(err, errNotFound) {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("message/emailtemplate", "Update", err)
 	}
 	if old.Name != req.Name {
 		exists, err := service.repository.ExistsByName(ctx, req.Name)
 		if err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("message/emailtemplate", "Update", err)
 		}
 		if exists {
 			return errors.New("模板名称=>" + req.Name + "=>已存在!")
@@ -55,7 +53,7 @@ func (service *Service) Update(ctx context.Context, req CreateAndUpdateTemplateR
 	}
 	template := newEntity(req.Id, req.Name, req.BccEmailAddresses, req.Subject, req.Body, req.Enabled, req.EmailAccountId)
 	if err := service.repository.Update(ctx, template); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("message/emailtemplate", "Update", err)
 	}
 	return nil
 }
@@ -66,10 +64,10 @@ func (service *Service) Update(ctx context.Context, req CreateAndUpdateTemplateR
 func (service *Service) Delete(ctx context.Context, ids []string) error {
 	rows, err := service.repository.Delete(ctx, ids)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("message/emailtemplate", "Delete", err)
 	}
 	if rows == 0 {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	return nil
 }
@@ -78,9 +76,9 @@ func (service *Service) Delete(ctx context.Context, ids []string) error {
 //
 // 返回前统一把 Entity 转换为 TemplateResponse。
 func (service *Service) Query(ctx context.Context, req QueryTemplateRequest) ([]TemplateResponse, int64, error) {
-	templates, total, err := service.repository.List(ctx, queryOptions{Name: req.Name, Enabled: req.Enabled, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.PageSize * (req.PageIndex - 1)})
+	templates, total, err := service.repository.List(ctx, queryOptions{Name: req.Name, Enabled: req.Enabled, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.Offset()})
 	if err != nil {
-		return nil, 0, logDatabaseError(err)
+		return nil, 0, utils.LogDatabaseError("message/emailtemplate", "Query", err)
 	}
 	return fromEntities(templates), total, nil
 }
@@ -91,10 +89,10 @@ func (service *Service) Query(ctx context.Context, req QueryTemplateRequest) ([]
 func (service *Service) GetByName(ctx context.Context, name string) (TemplateContent, error) {
 	template, err := service.repository.FindByName(ctx, name)
 	if errors.Is(err, errNotFound) {
-		return TemplateContent{}, errors.New("数据不存在或您无权查看！")
+		return TemplateContent{}, model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return TemplateContent{}, logDatabaseError(err)
+		return TemplateContent{}, utils.LogDatabaseError("message/emailtemplate", "GetByName", err)
 	}
 	return TemplateContent{BccEmailAddresses: template.BccEmailAddresses, Subject: template.Subject, Body: string(template.Body), EmailAccountId: template.EmailAccountId}, nil
 }
@@ -107,4 +105,3 @@ func newEntity(id int64, name, bcc, subject, body string, active bool, accountId
 	template.Id = id
 	return template
 }
-func logDatabaseError(err error) error { global.Logger.Error("db error: ", zap.Error(err)); return err }

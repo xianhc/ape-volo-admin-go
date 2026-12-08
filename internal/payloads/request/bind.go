@@ -25,6 +25,15 @@ func BindParams(c *gin.Context, obj any) error {
 	return c.ShouldBindQuery(obj)
 }
 
+// BindAndValidateParams 绑定查询参数并按 validate 标签校验，失败时写入参数错误响应。
+func BindAndValidateParams(c *gin.Context, obj any) bool {
+	if err := BindParams(c, obj); err != nil {
+		response.Error(err.Error(), nil, c)
+		return false
+	}
+	return validate(c, obj)
+}
+
 // BindAndValidateJSON 绑定并校验 JSON 请求，失败时写入参数错误响应。
 //
 // 返回 false 时 Handler 应立即返回；校验错误仍保留按字段展示的响应结构。
@@ -33,6 +42,10 @@ func BindAndValidateJSON(c *gin.Context, obj any) bool {
 		response.Error(err.Error(), nil, c)
 		return false
 	}
+	return validate(c, obj)
+}
+
+func validate(c *gin.Context, obj any) bool {
 	if err := utils.VerifyData(obj); err != nil {
 		response.Error("", response.GetVerifyErr(err), c)
 		return false

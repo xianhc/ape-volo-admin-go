@@ -4,8 +4,15 @@ import (
 	"context"
 
 	"github.com/xianhc/ape-volo-admin-go/internal/global"
+	"go.uber.org/zap"
 	"gorm.io/gorm"
 )
+
+// LogDatabaseError 记录数据库错误所在的模块和操作，并返回原错误。
+func LogDatabaseError(module, operation string, err error) error {
+	global.Logger.Error("db error", zap.String("module", module), zap.String("operation", operation), zap.Error(err))
+	return err
+}
 
 // FromContext 返回绑定了请求上下文的数据库句柄。
 //
@@ -25,14 +32,4 @@ func FromContext(ctx context.Context) *gorm.DB {
 		}
 	}
 	return global.Db.WithContext(ctx)
-}
-
-// LogDB 始终使用独立日志连接，不复用业务事务。
-//
-// 查询保留请求取消，后台写入使用队列创建的独立 context。
-func LogDB(ctx context.Context) *gorm.DB {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	return global.LogDb.WithContext(ctx)
 }

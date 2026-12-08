@@ -65,14 +65,6 @@ data-connection:
       config: ""
       max-idle-conns: 5
       max-open-conns: 20
-log-data-connection:
-  enabled: true
-  db-type: sqlite
-  host: ./data
-  db-name: ape-volo-admin-log
-  log-mode: silent
-  max-idle-conns: 1
-  max-open-conns: 1
 redis:
   addr: 127.0.0.1:6379
   password: ""
@@ -101,8 +93,6 @@ zap:
   max-size: 100 # 单个日志文件上限(MB)，0 表示不限制
   show-line: true
   log-in-console: true
-log-storage:
-  time-zone: Asia/Shanghai
 log-queue:
   capacity: 10000
   batch-size: 200

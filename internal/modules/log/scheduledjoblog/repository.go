@@ -2,11 +2,10 @@ package scheduledjoblog
 
 import (
 	"context"
-	"time"
 
-	"github.com/xianhc/ape-volo-admin-go/internal/global"
-	"github.com/xianhc/ape-volo-admin-go/internal/logstore"
+	"github.com/xianhc/ape-volo-admin-go/internal/modules/log/internal/logrepo"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils"
+	"github.com/xianhc/ape-volo-admin-go/internal/utils/logqueue"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -22,22 +21,19 @@ type queryOptions struct {
 }
 
 // repository 封装调度任务日志的数据库访问。
-//
-// 零值即可使用，查询只使用独立日志连接。
 type repository struct{}
 
-// CreateBatch 按生产月份批量写入独立日志连接。
-//
-// 返回每个月份子批次的最终处理分类。
-func (repository) CreateBatch(ctx context.Context, entries []ScheduledJobLog) logstore.Outcome {
-	return logstore.WriteBatch(ctx, logstore.Default(), logstore.Job, entries, time.Duration(global.Config.LogQueue.WriteTimeoutSeconds)*time.Second, global.Logger)
+// CreateBatch 将消费者批次写入主库。
+func (repository) CreateBatch(ctx context.Context, entries []ScheduledJobLog) logqueue.Result {
+	return logrepo.CreateBatch(ctx, entries)
 }
 
 // List 查询一页任务执行日志及分页前总数。
 //
 // 未指定排序时默认按创建时间倒序。
 func (repository) List(ctx context.Context, options queryOptions) ([]ScheduledJobLog, int64, error) {
-	return logstore.Page[ScheduledJobLog](ctx, logstore.Default(), logstore.Job, logstore.Query{DB: utils.LogDB(ctx), Sorting: options.Sorting, Limit: options.Limit, Offset: options.Offset, Filter: func(db *gorm.DB) *gorm.DB { return buildQuery(db, options) }})
+	db := buildQuery(utils.FromContext(ctx).Model(&ScheduledJobLog{}), options)
+	return logrepo.Page[ScheduledJobLog](db, options.Sorting, options.Limit, options.Offset)
 }
 
 func buildQuery(db *gorm.DB, options queryOptions) *gorm.DB {

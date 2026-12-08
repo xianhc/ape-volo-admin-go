@@ -7,10 +7,8 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/routeauth"
 )
 
-type EmailQueuedRouter struct{}
-
-func (a *EmailQueuedRouter) InitEmailQueuedRouter(Router *routeauth.Group) {
-	emailQueuedRouter := Router.Group("queued-email", middleware.LogModule("message", "queued-email"), middleware.OperationRecord())
+func Register(routes *routeauth.Group) {
+	emailQueuedRouter := routes.Group("queued-email", middleware.LogModule("message", "queued-email"), middleware.OperationRecord())
 	emailQueuedHandler := queuedemail.Handler{}
 	{
 		emailQueuedRouter.POST("create", routeauth.Require(permission.MsgQueuedAdd), middleware.LogAction("创建邮件队列项"), emailQueuedHandler.Create)

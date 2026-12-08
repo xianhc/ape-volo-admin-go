@@ -6,10 +6,8 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/routeauth"
 )
 
-type ExceptionLogRouter struct{}
-
-func (s *ExceptionLogRouter) InitExceptionLogRouter(Router *routeauth.Group) {
-	exceptionLogRouter := Router.Group("exception-log")
+func registerExceptionLog(routes *routeauth.Group) {
+	exceptionLogRouter := routes.Group("exception-log")
 	exceptionLogHandler := exceptionlog.Handler{}
 	{
 		exceptionLogRouter.GET("get-list", routeauth.Require(permission.LogExceptionList), exceptionLogHandler.Query)

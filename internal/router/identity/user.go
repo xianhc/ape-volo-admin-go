@@ -8,10 +8,8 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/routeauth"
 )
 
-type UserRouter struct{}
-
-func (u *UserRouter) InitUserRouter(Router *routeauth.Group) {
-	userRouter := Router.Group("user", middleware.LogModule("identity", "user"), middleware.OperationRecord())
+func registerUser(routes *routeauth.Group) {
+	userRouter := routes.Group("user", middleware.LogModule("identity", "user"), middleware.OperationRecord())
 	userHandler := user.Handler{}
 	{
 		userRouter.POST("create", routeauth.Require(permission.SysUserAdd, rolecode.Admin), middleware.LogAction("创建用户"), userHandler.Create)

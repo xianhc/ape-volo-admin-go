@@ -6,8 +6,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/xianhc/ape-volo-admin-go/internal/payloads/request"
 	"github.com/xianhc/ape-volo-admin-go/internal/payloads/response"
-	"github.com/xianhc/ape-volo-admin-go/internal/utils"
-	"github.com/xianhc/ape-volo-admin-go/internal/utils/ext"
 )
 
 // Handler 处理角色管理与菜单授权的 HTTP 请求。
@@ -74,12 +72,7 @@ func (handler *Handler) Delete(c *gin.Context) {
 // @Router /role/get-list [get]
 func (handler *Handler) Query(c *gin.Context) {
 	var req QueryRoleRequest
-	if err := request.BindParams(c, &req); err != nil {
-		response.Error(err.Error(), nil, c)
-		return
-	}
-	if err := utils.VerifyData(req); err != nil {
-		response.Error("", response.GetVerifyErr(err), c)
+	if !request.BindAndValidateParams(c, &req) {
 		return
 	}
 	items, total, err := handler.service.Query(c.Request.Context(), req)
@@ -127,14 +120,15 @@ func (handler *Handler) All(c *gin.Context) {
 //
 // 主键继续从 query 参数读取。
 // @Tags Role
+// @Param id query int64 true "记录主键"
+// @Failure 400 {object} response.ActionResult "id 缺失、格式错误或超出 int64 范围"
 // @Router /role/get-with-details [get]
 func (handler *Handler) GetWithDetails(c *gin.Context) {
-	raw := c.Query("id")
-	if raw == "" {
-		response.Error("id is null", nil, c)
+	id, ok := request.BindQueryID(c)
+	if !ok {
 		return
 	}
-	item, err := handler.service.GetWithDetails(c.Request.Context(), ext.StringToInt64(raw))
+	item, err := handler.service.GetWithDetails(c.Request.Context(), id)
 	if err != nil {
 		response.Error(err.Error(), nil, c)
 		return

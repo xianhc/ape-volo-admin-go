@@ -6,11 +6,9 @@ import (
 	"time"
 
 	"github.com/xianhc/ape-volo-admin-go/internal/global"
-	"github.com/xianhc/ape-volo-admin-go/internal/logstore"
 	"github.com/xianhc/ape-volo-admin-go/internal/model"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/excel"
-	"go.uber.org/zap"
 )
 
 const maxExceptionDetail = 4000
@@ -24,7 +22,7 @@ type Service struct{ repository repository }
 //
 // 异常详情最多保留 4000 个字节，写入失败只记录错误日志。
 func (service *Service) Record(ctx context.Context, task Execution, duration time.Duration, runErr error) {
-	entry := ScheduledJobLog{RootKey: model.RootKey{Id: int64(utils.GenerateID())}, BaseModel: model.BaseModel{CreationTime: model.Time{Time: logstore.Now()}}, JobId: task.JobId, JobName: task.JobName, JobGroup: task.JobGroup, AssemblyName: task.AssemblyName, ClassName: task.ClassName, Cron: task.Cron, RunParams: model.CustomFieldText(task.RunParams), ExecutionDuration: duration.Milliseconds(), IsSuccess: runErr == nil, CreatorName: "ScheduledJob"}
+	entry := ScheduledJobLog{RootKey: model.RootKey{Id: int64(utils.GenerateID())}, BaseModel: model.BaseModel{CreationTime: model.Now()}, JobId: task.JobId, JobName: task.JobName, JobGroup: task.JobGroup, AssemblyName: task.AssemblyName, ClassName: task.ClassName, Cron: task.Cron, RunParams: model.CustomFieldText(task.RunParams), ExecutionDuration: duration.Milliseconds(), IsSuccess: runErr == nil, CreatorName: "ScheduledJob"}
 	if id, ok := utils.OperatorID(ctx); ok {
 		entry.CreatorId = &id
 	}
@@ -44,7 +42,7 @@ func (service *Service) Record(ctx context.Context, task Execution, duration tim
 func (service *Service) Query(ctx context.Context, req QueryScheduledJobLogRequest) ([]ScheduledJobLogResponse, int64, error) {
 	logs, total, err := service.repository.List(ctx, listOptions(req))
 	if err != nil {
-		return nil, 0, logDatabaseError(err)
+		return nil, 0, utils.LogDatabaseError("log/scheduledjoblog", "Query", err)
 	}
 	return fromEntities(logs), total, nil
 }
@@ -58,7 +56,7 @@ func (service *Service) Download(ctx context.Context, req QueryScheduledJobLogRe
 	options.Offset = 0
 	logs, _, err := service.repository.List(ctx, options)
 	if err != nil {
-		return "", "", logDatabaseError(err)
+		return "", "", utils.LogDatabaseError("log/scheduledjoblog", "Download", err)
 	}
 	file := excel.NewFile("ScheduledJobLogs")
 	defer func() { _ = file.Close() }()
@@ -76,6 +74,5 @@ func (service *Service) Download(ctx context.Context, req QueryScheduledJobLogRe
 }
 
 func listOptions(req QueryScheduledJobLogRequest) queryOptions {
-	return queryOptions{JobName: req.JobName, JobGroup: req.JobGroup, IsSuccess: req.IsSuccess, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.PageSize * (req.PageIndex - 1)}
+	return queryOptions{JobName: req.JobName, JobGroup: req.JobGroup, IsSuccess: req.IsSuccess, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.Offset()}
 }
-func logDatabaseError(err error) error { global.Logger.Error("db error: ", zap.Error(err)); return err }

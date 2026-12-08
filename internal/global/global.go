@@ -14,14 +14,12 @@ import (
 )
 
 var (
-	Db        *gorm.DB
-	LogDb     *gorm.DB
-	Databases map[string]*gorm.DB
-	Redis     *redis.Client
-	Config    config.Server
-	Viper     *viper.Viper
-	Logger    *zap.Logger
-	Timer     timer.Timer = timer.NewTimerTask()
+	Db     *gorm.DB
+	Redis  *redis.Client
+	Config config.Server
+	Viper  *viper.Viper
+	Logger *zap.Logger
+	Timer  timer.Timer = timer.NewTimerTask()
 
 	// Cache 是全局缓存抽象，由 initialize.Redis() 根据 system.use-redis 注入：
 	//   true  -> Redis 实现（多实例共享）

@@ -5,13 +5,11 @@ import (
 	"github.com/go-sql-driver/mysql"
 	"net"
 	"net/url"
-	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 )
 
-// DataConnection 保存具名业务连接，日志使用单独的固定连接。
+// DataConnection 保存可选的具名数据库配置。
 //
 // 映射键是可供环境变量覆盖的稳定连接 ID。
 type DataConnection struct {
@@ -59,65 +57,18 @@ func (c Connection) Validate() error {
 	return nil
 }
 
-// Target 返回规范化数据库目标，供主库与日志库冲突检查使用。
-//
-// 网络和文件系统别名仍需部署核验。
-func (c Connection) Target() (string, error) {
-	if c.DbType == "sqlite" {
-		p, err := filepath.Abs((&Sqlite{GeneralDB: c.GeneralDB}).Dsn())
-		if err != nil {
-			return "", err
-		}
-		if runtime.GOOS == "windows" {
-			p = strings.ToLower(p)
-		}
-		return "sqlite:" + filepath.Clean(p), nil
-	}
-	host := strings.ToLower(strings.TrimSuffix(c.Host, "."))
-	if host == "localhost" || host == "::1" {
-		host = "127.0.0.1"
-	}
-	// 同库不同 schema 也拒绝，避免连接级默认 schema 变化导致串写。
-	return c.DbType + ":" + net.JoinHostPort(host, c.Port) + "/" + strings.ToLower(c.Dbname), nil
-}
-
-// ValidateConnections 检查主库选择及独立日志连接。
-//
-// 关闭的业务连接不检查凭据和连接池，但保留 ID 仍不可占用。
+// ValidateConnections 校验当前选用的主库配置。
 func (s Server) ValidateConnections() error {
-	if _, ok := s.DataConnection.Connections["log"]; ok {
-		return fmt.Errorf("log 是保留连接 ID")
+	id := s.System.MainDatabase
+	if strings.TrimSpace(id) == "" || strings.ContainsAny(id, ". ") {
+		return fmt.Errorf("主库连接 ID 无效")
 	}
-	main, ok := s.DataConnection.Connections[s.System.MainDatabase]
+	main, ok := s.DataConnection.Connections[id]
 	if !ok || !main.Enabled {
-		return fmt.Errorf("主库 %q 不存在或未启用", s.System.MainDatabase)
+		return fmt.Errorf("主库 %q 不存在或未启用", id)
 	}
-	if !s.LogDataConnection.Enabled {
-		return fmt.Errorf("日志连接必须启用")
-	}
-	for id, c := range s.DataConnection.Connections {
-		if strings.TrimSpace(id) == "" || strings.ContainsAny(id, ". ") {
-			return fmt.Errorf("连接 ID 无效")
-		}
-		if c.Enabled {
-			if err := c.Validate(); err != nil {
-				return fmt.Errorf("连接 %s: %w", id, err)
-			}
-		}
-	}
-	if err := s.LogDataConnection.Validate(); err != nil {
-		return fmt.Errorf("连接 log: %w", err)
-	}
-	a, err := main.Target()
-	if err != nil {
-		return err
-	}
-	b, err := s.LogDataConnection.Target()
-	if err != nil {
-		return err
-	}
-	if a == b {
-		return fmt.Errorf("主库与日志库不能指向同一数据库目标")
+	if err := main.Validate(); err != nil {
+		return fmt.Errorf("连接 %s: %w", id, err)
 	}
 	return nil
 }

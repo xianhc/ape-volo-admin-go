@@ -1,8 +1,10 @@
 package identity
 
-type RouterGroup struct {
-	UserRouter
-	MenuRouter
-	RoleRouter
-	OnlineUserRouter
+import "github.com/xianhc/ape-volo-admin-go/internal/routeauth"
+
+func Register(routes *routeauth.Group) {
+	registerUser(routes)
+	registerMenu(routes)
+	registerRole(routes)
+	registerOnlineUser(routes)
 }

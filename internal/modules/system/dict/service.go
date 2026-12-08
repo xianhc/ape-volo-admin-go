@@ -8,10 +8,10 @@ import (
 
 	"github.com/xianhc/ape-volo-admin-go/internal/global"
 	"github.com/xianhc/ape-volo-admin-go/internal/global/constants/cachePrefix"
+	"github.com/xianhc/ape-volo-admin-go/internal/model"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/excel"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/querycache"
-	"go.uber.org/zap"
 )
 
 // Service 实现字典主表与明细的业务规则。
@@ -27,7 +27,7 @@ type Service struct {
 func (service *Service) CreateDict(ctx context.Context, req CreateAndUpdateDictRequest) error {
 	exists, err := service.repository.DictExistsByName(ctx, req.Name)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/dict", "CreateDict", err)
 	}
 	if exists {
 		return errors.New("字典名称=>" + req.Name + "=>已存在!")
@@ -38,7 +38,7 @@ func (service *Service) CreateDict(ctx context.Context, req CreateAndUpdateDictR
 		dict.Id = int64(utils.GenerateID())
 	}
 	if err := service.repository.CreateDict(ctx, dict); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/dict", "CreateDict", err)
 	}
 	return nil
 }
@@ -49,15 +49,15 @@ func (service *Service) CreateDict(ctx context.Context, req CreateAndUpdateDictR
 func (service *Service) UpdateDict(ctx context.Context, req CreateAndUpdateDictRequest) error {
 	old, err := service.repository.FindDictByID(ctx, req.Id)
 	if errors.Is(err, errNotFound) {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/dict", "UpdateDict", err)
 	}
 	if old.Name != req.Name {
 		exists, err := service.repository.DictExistsByName(ctx, req.Name)
 		if err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("system/dict", "UpdateDict", err)
 		}
 		if exists {
 			return errors.New("字典名称=>" + req.Name + "=>已存在!")
@@ -66,7 +66,7 @@ func (service *Service) UpdateDict(ctx context.Context, req CreateAndUpdateDictR
 	dict := &Dict{Name: req.Name, Description: req.Description}
 	dict.Id = req.Id
 	if err := service.repository.UpdateDict(ctx, dict); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/dict", "UpdateDict", err)
 	}
 	return nil
 }
@@ -77,10 +77,10 @@ func (service *Service) UpdateDict(ctx context.Context, req CreateAndUpdateDictR
 func (service *Service) DeleteDicts(ctx context.Context, ids []string) error {
 	rows, err := service.repository.DeleteDicts(ctx, ids)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/dict", "DeleteDicts", err)
 	}
 	if rows == 0 {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	return nil
 }
@@ -91,7 +91,7 @@ func (service *Service) DeleteDicts(ctx context.Context, ids []string) error {
 func (service *Service) QueryDicts(ctx context.Context, req QueryDictRequest) ([]DictResponse, int64, error) {
 	dicts, total, err := service.repository.ListDicts(ctx, listOptions(req))
 	if err != nil {
-		return nil, 0, logDatabaseError(err)
+		return nil, 0, utils.LogDatabaseError("system/dict", "QueryDicts", err)
 	}
 	return fromEntities(dicts), total, nil
 }
@@ -102,7 +102,7 @@ func (service *Service) QueryDicts(ctx context.Context, req QueryDictRequest) ([
 func (service *Service) DownloadDicts(ctx context.Context, req QueryDictRequest) (filePath, fileName string, err error) {
 	dicts, err := service.repository.FindAllDicts(ctx, listOptions(req))
 	if err != nil {
-		return "", "", logDatabaseError(err)
+		return "", "", utils.LogDatabaseError("system/dict", "DownloadDicts", err)
 	}
 	file := excel.NewFile("Dicts")
 	defer func() { _ = file.Close() }()
@@ -129,10 +129,10 @@ func (service *Service) GetDictByName(ctx context.Context, name string) (DictRes
 	err := querycache.GetOrLoad(ctx, key, &result, 30*time.Minute, func() error {
 		dict, err := service.repository.FindDictByName(ctx, name)
 		if errors.Is(err, errNotFound) {
-			return errors.New("数据不存在或您无权查看！")
+			return model.ErrRecordUnavailable
 		}
 		if err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("system/dict", "GetDictByName", err)
 		}
 		result = fromEntity(dict)
 		return nil
@@ -146,14 +146,14 @@ func (service *Service) GetDictByName(ctx context.Context, name string) (DictRes
 func (service *Service) CreateDetail(ctx context.Context, req CreateAndUpdateDictDetailRequest) error {
 	exists, err := service.repository.DetailExists(ctx, req.Dict.Id, req.Label, req.Value)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/dict", "CreateDetail", err)
 	}
 	if exists {
 		return errors.New("字典详情标签=>" + req.Label + "=>已存在!")
 	}
 	detail := detailEntity(req.Id, req.Label, req.Value, req.DictSort, req.Dict.Id)
 	if err := service.repository.CreateDetail(ctx, detail); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/dict", "CreateDetail", err)
 	}
 	return nil
 }
@@ -164,14 +164,14 @@ func (service *Service) CreateDetail(ctx context.Context, req CreateAndUpdateDic
 func (service *Service) UpdateDetail(ctx context.Context, req CreateAndUpdateDictDetailRequest) error {
 	_, err := service.repository.FindDetailByID(ctx, req.Id)
 	if errors.Is(err, errNotFound) {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/dict", "UpdateDetail", err)
 	}
 	detail := detailEntity(req.Id, req.Label, req.Value, req.DictSort, req.Dict.Id)
 	if err := service.repository.UpdateDetail(ctx, detail); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/dict", "UpdateDetail", err)
 	}
 	return nil
 }
@@ -182,10 +182,10 @@ func (service *Service) UpdateDetail(ctx context.Context, req CreateAndUpdateDic
 func (service *Service) DeleteDetail(ctx context.Context, id int64) error {
 	rows, err := service.repository.DeleteDetail(ctx, id)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/dict", "DeleteDetail", err)
 	}
 	if rows == 0 {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	return nil
 }
@@ -196,13 +196,13 @@ func (service *Service) DeleteDetail(ctx context.Context, id int64) error {
 func (service *Service) QueryDetails(ctx context.Context, name string) ([]DictDetailResponse, error) {
 	dict, err := service.repository.FindDetailsByDictName(ctx, name)
 	if err != nil {
-		return nil, logDatabaseError(err)
+		return nil, utils.LogDatabaseError("system/dict", "QueryDetails", err)
 	}
 	return detailsFromEntities(dict.DictDetails), nil
 }
 
 func listOptions(req QueryDictRequest) queryOptions {
-	return queryOptions{KeyWords: req.KeyWords, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.PageSize * (req.PageIndex - 1)}
+	return queryOptions{KeyWords: req.KeyWords, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.Offset()}
 }
 func detailEntity(id int64, label, value string, sort int, dictId int64) *DictDetail {
 	detail := &DictDetail{DictId: dictId, Label: label, Value: value, DictSort: sort}
@@ -212,4 +212,3 @@ func detailEntity(id int64, label, value string, sort int, dictId int64) *DictDe
 	detail.Id = id
 	return detail
 }
-func logDatabaseError(err error) error { global.Logger.Error("db error: ", zap.Error(err)); return err }

@@ -4,7 +4,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/xianhc/ape-volo-admin-go/internal/payloads/request"
 	"github.com/xianhc/ape-volo-admin-go/internal/payloads/response"
-	"github.com/xianhc/ape-volo-admin-go/internal/utils"
 )
 
 // Handler 处理系统设置的 HTTP 请求。
@@ -93,12 +92,7 @@ func (handler *Handler) Delete(c *gin.Context) {
 // @Router /setting/get-list [get]
 func (handler *Handler) Query(c *gin.Context) {
 	var req QuerySettingRequest
-	if err := request.BindParams(c, &req); err != nil {
-		response.Error(err.Error(), nil, c)
-		return
-	}
-	if err := utils.VerifyData(req); err != nil {
-		response.Error("", response.GetVerifyErr(err), c)
+	if !request.BindAndValidateParams(c, &req) {
 		return
 	}
 	items, total, err := handler.service.Query(c.Request.Context(), req)

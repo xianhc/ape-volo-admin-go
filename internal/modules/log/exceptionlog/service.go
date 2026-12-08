@@ -3,12 +3,9 @@ package exceptionlog
 import (
 	"context"
 
-	"github.com/xianhc/ape-volo-admin-go/internal/global"
-	"github.com/xianhc/ape-volo-admin-go/internal/logstore"
 	"github.com/xianhc/ape-volo-admin-go/internal/model"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/logqueue"
-	"go.uber.org/zap"
 )
 
 // Service 实现异常日志的写入与查询业务。
@@ -23,7 +20,7 @@ func (service *Service) Create(ctx context.Context, log ExceptionLog) error {
 	if log.Id == 0 {
 		log.Id = int64(utils.GenerateID())
 	}
-	log.CreationTime = model.Time{Time: logstore.Now()}
+	log.CreationTime = model.Now()
 	if id, ok := utils.OperatorID(ctx); ok && log.CreatorId == nil {
 		log.CreatorId = &id
 	}
@@ -41,11 +38,9 @@ func (service *Service) Create(ctx context.Context, log ExceptionLog) error {
 //
 // 查询支持描述关键字和创建时间范围。
 func (service *Service) Query(ctx context.Context, req QueryExceptionLogRequest) ([]ExceptionLogResponse, int64, error) {
-	logs, total, err := service.repository.List(ctx, queryOptions{KeyWords: req.KeyWords, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.PageSize * (req.PageIndex - 1)})
+	logs, total, err := service.repository.List(ctx, queryOptions{KeyWords: req.KeyWords, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.Offset()})
 	if err != nil {
-		return nil, 0, logDatabaseError(err)
+		return nil, 0, utils.LogDatabaseError("log/exceptionlog", "Query", err)
 	}
 	return fromEntities(logs), total, nil
 }
-
-func logDatabaseError(err error) error { global.Logger.Error("db error: ", zap.Error(err)); return err }

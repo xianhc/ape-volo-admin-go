@@ -8,10 +8,10 @@ import (
 
 	"github.com/xianhc/ape-volo-admin-go/internal/global"
 	"github.com/xianhc/ape-volo-admin-go/internal/global/constants/rolecode"
+	"github.com/xianhc/ape-volo-admin-go/internal/model"
 	"github.com/xianhc/ape-volo-admin-go/internal/modules/organization/department"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/excel"
-	"go.uber.org/zap"
 )
 
 // Service 实现角色管理、关联授权和权限码查询业务。
@@ -47,10 +47,10 @@ func (service *Service) Update(ctx context.Context, req CreateAndUpdateRoleReque
 func (service *Service) update(ctx context.Context, req CreateAndUpdateRoleRequest) error {
 	old, err := service.repository.FindByID(ctx, req.Id, true)
 	if errors.Is(err, errNotFound) {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("identity/role", "update", err)
 	}
 	if old.AuthCode != req.AuthCode || old.DataScopeType != req.DataScopeType || !sameDepartmentIDs(old.Departments, referenceIDs(req.Departments)) {
 		if err := requireAdmin(ctx); err != nil {
@@ -73,7 +73,7 @@ func (service *Service) Delete(ctx context.Context, ids []string) error {
 func (service *Service) delete(ctx context.Context, ids []string) error {
 	used, err := service.repository.HasUsers(ctx, ids)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("identity/role", "delete", err)
 	}
 	if used {
 		return errors.New("存在用户关联，请解除后再试！")
@@ -88,7 +88,7 @@ func (service *Service) delete(ctx context.Context, ids []string) error {
 func (service *Service) Query(ctx context.Context, req QueryRoleRequest) ([]RoleResponse, int64, error) {
 	roles, total, err := service.repository.List(ctx, listOptions(req))
 	if err != nil {
-		return nil, 0, logDatabaseError(err)
+		return nil, 0, utils.LogDatabaseError("identity/role", "Query", err)
 	}
 	return FromEntities(roles), total, nil
 }
@@ -99,7 +99,7 @@ func (service *Service) Query(ctx context.Context, req QueryRoleRequest) ([]Role
 func (service *Service) All(ctx context.Context) ([]RoleResponse, error) {
 	roles, err := service.repository.All(ctx)
 	if err != nil {
-		return nil, logDatabaseError(err)
+		return nil, utils.LogDatabaseError("identity/role", "All", err)
 	}
 	return FromEntities(roles), nil
 }
@@ -113,10 +113,10 @@ func (service *Service) GetWithDetails(ctx context.Context, id int64) (RoleRespo
 	}
 	role, err := service.repository.FindByID(ctx, id, true)
 	if errors.Is(err, errNotFound) {
-		return RoleResponse{}, errors.New("数据不存在或您无权查看！")
+		return RoleResponse{}, model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return RoleResponse{}, logDatabaseError(err)
+		return RoleResponse{}, utils.LogDatabaseError("identity/role", "GetWithDetails", err)
 	}
 	return fromEntity(role), nil
 }
@@ -133,9 +133,9 @@ func (service *Service) updateMenus(ctx context.Context, req CreateAndUpdateRole
 		return err
 	}
 	if _, err := service.repository.FindByID(ctx, req.Id, false); errors.Is(err, errNotFound) {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	} else if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("identity/role", "updateMenus", err)
 	}
 	return service.repository.ReplaceMenus(ctx, req.Id, referenceIDs(req.Menus))
 }
@@ -146,7 +146,7 @@ func (service *Service) updateMenus(ctx context.Context, req CreateAndUpdateRole
 func (service *Service) PermissionCodes(ctx context.Context, userId int64, roleIds []int64) ([]string, error) {
 	codes, err := service.repository.PermissionCodes(ctx, userId, roleIds)
 	if err != nil {
-		return nil, logDatabaseError(err)
+		return nil, utils.LogDatabaseError("identity/role", "PermissionCodes", err)
 	}
 	return codes, nil
 }
@@ -169,7 +169,7 @@ func (service *Service) GetPermissionIdentifier(ctx context.Context, userId int6
 func (service *Service) RoleCodes(ctx context.Context, userId int64) ([]string, error) {
 	codes, err := service.repository.RoleCodes(utils.WithoutDataScope(ctx), userId)
 	if err != nil {
-		return nil, logDatabaseError(err)
+		return nil, utils.LogDatabaseError("identity/role", "RoleCodes", err)
 	}
 	result := make([]string, 0, len(codes))
 	for _, code := range codes {
@@ -186,7 +186,7 @@ func (service *Service) RoleCodes(ctx context.Context, userId int64) ([]string, 
 func (service *Service) Download(ctx context.Context, req QueryRoleRequest) (filePath, fileName string, err error) {
 	roles, err := service.repository.FindForExport(ctx, listOptions(req))
 	if err != nil {
-		return "", "", logDatabaseError(err)
+		return "", "", utils.LogDatabaseError("identity/role", "Download", err)
 	}
 	file := excel.NewFile("Roles")
 	defer func() { _ = file.Close() }()
@@ -207,7 +207,7 @@ func (service *Service) validateUnique(ctx context.Context, name, code string, o
 	if old == nil || old.Name != name {
 		total, err := service.repository.CountByField(ctx, "name", name)
 		if err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("identity/role", "validateUnique", err)
 		}
 		if total > 0 {
 			return errors.New("名称=>" + name + "=>已存在!")
@@ -216,7 +216,7 @@ func (service *Service) validateUnique(ctx context.Context, name, code string, o
 	if old == nil || old.AuthCode != code {
 		total, err := service.repository.CountByField(ctx, "auth_code", code)
 		if err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("identity/role", "validateUnique", err)
 		}
 		if total > 0 {
 			return errors.New("标识=>" + code + "=>已存在!")
@@ -263,6 +263,5 @@ func requireAdmin(ctx context.Context) error {
 	return nil
 }
 func listOptions(req QueryRoleRequest) queryOptions {
-	return queryOptions{Name: req.RoleName, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.PageSize * (req.PageIndex - 1)}
+	return queryOptions{Name: req.RoleName, CreateTime: req.CreateTime, Sorting: req.Sorting, Limit: req.PageSize, Offset: req.Offset()}
 }
-func logDatabaseError(err error) error { global.Logger.Error("db error: ", zap.Error(err)); return err }

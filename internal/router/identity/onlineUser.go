@@ -7,10 +7,8 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/routeauth"
 )
 
-type OnlineUserRouter struct{}
-
-func (s *OnlineUserRouter) InitOnlineUserRouter(Router *routeauth.Group) {
-	onlineUserRouter := Router.Group("online", middleware.LogModule("identity", "online"), middleware.OperationRecord())
+func registerOnlineUser(routes *routeauth.Group) {
+	onlineUserRouter := routes.Group("online", middleware.LogModule("identity", "online"), middleware.OperationRecord())
 	onlineUserHandler := onlineuser.Handler{}
 	{
 		onlineUserRouter.GET("get-list", routeauth.Require(permission.MonitorOnlineList), middleware.LogAction("查询在线用户"), onlineUserHandler.Query)

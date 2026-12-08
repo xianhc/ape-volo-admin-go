@@ -26,7 +26,7 @@
 - 依赖方向为 `handler -> service -> repository -> entity`。Handler 不访问数据库，Service 不依赖 Gin，
   Repository 不使用 HTTP 请求或响应模型。
 - Entity、Request、Response 不复用同一 struct；响应必须显式映射，密码和密钥不得进入响应。
-- 数据库入口只在 Repository；业务库走 `utils.FromContext(ctx)`，日志查询走 `utils.LogDB(ctx)`。
+- 数据库访问仅限 Repository，统一使用 `utils.FromContext(ctx)`。
 
 ## 接口与授权
 
@@ -49,7 +49,6 @@
 - 审计字段由 ORM 回调填充。`creator_id` 可空；后台任务不得写 0。请求不接收审计字段。
 - 软删除和数据权限由 GORM 回调统一施加；空数据范围必须返回空，不得退化为不过滤。
 - 四张关联表使用复合主键。新增唯一性或高频筛选字段时同步实体索引与数据库文档。
-- 主库和日志库目标必须不同；日志只写独立日志库的 `YYYYMM01` 月表。
 
 ## 缓存与事务
 

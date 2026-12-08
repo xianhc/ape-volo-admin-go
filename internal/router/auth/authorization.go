@@ -7,10 +7,8 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/routeauth"
 )
 
-type AuthorizationRouter struct{}
-
-func (s *AuthorizationRouter) InitAuthorizationRouterAllowAnonymous(Router *gin.RouterGroup) (R gin.IRoutes) {
-	baseRouter := Router.Group("auth", middleware.LogModule("authorization", "auth"))
+func RegisterPublic(routes *gin.RouterGroup) {
+	baseRouter := routes.Group("auth", middleware.LogModule("authorization", "auth"))
 	authHandler := auth.Handler{}
 	{
 		baseRouter.GET("captcha", authHandler.Captcha)
@@ -18,11 +16,10 @@ func (s *AuthorizationRouter) InitAuthorizationRouterAllowAnonymous(Router *gin.
 		baseRouter.POST("refresh-token", authHandler.RefreshToken)
 		baseRouter.DELETE("logout", middleware.LogAction("用户退出"), middleware.OperationRecord(), authHandler.Logout)
 	}
-	return baseRouter
 }
 
-func (s *AuthorizationRouter) InitAuthorizationRouter(Router *routeauth.Group) {
-	baseRouter := Router.Group("auth", middleware.LogModule("authorization", "auth"), middleware.OperationRecord())
+func RegisterPrivate(routes *routeauth.Group) {
+	baseRouter := routes.Group("auth", middleware.LogModule("authorization", "auth"), middleware.OperationRecord())
 	authHandler := auth.Handler{}
 	{
 		baseRouter.GET("info", routeauth.LoginOnly(), middleware.LogAction("获取当前用户信息"), authHandler.GetInfo)

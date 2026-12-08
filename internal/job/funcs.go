@@ -3,8 +3,6 @@ package job
 import (
 	"context"
 	"fmt"
-	"reflect"
-	"runtime"
 	"time"
 
 	"github.com/xianhc/ape-volo-admin-go/internal/global"
@@ -15,31 +13,17 @@ import (
 // FuncType 定义函数类型
 type FuncType func(context.Context) error
 
-// GlobalFuncs 全局函数映射
-var GlobalFuncs = map[string]FuncType{}
+const builtinAssemblyName = "github.com/xianhc/ape-volo-admin-go/internal/job."
 
-func RegisterTaskFuncs() {
-	// 只注册明确允许执行的任务函数。
-	funcs := []FuncType{
-		PrintTimeJob,
-		SendEmailJob,
-	}
-
-	// 将函数名及对应的函数添加到 GlobalFuncs 中
-	for _, fn := range funcs {
-		name := getFunctionName(fn)
-		GlobalFuncs[name] = fn
-	}
-}
-
-// 获取函数名
-func getFunctionName(fn interface{}) string {
-	return runtime.FuncForPC(reflect.ValueOf(fn).Pointer()).Name()
+// taskFuncs 以任务配置中的 AssemblyName 和 ClassName 拼接值为执行键。
+var taskFuncs = map[string]FuncType{
+	builtinAssemblyName + "PrintTimeJob": PrintTimeJob,
+	builtinAssemblyName + "SendEmailJob": SendEmailJob,
 }
 
 // Prepare 为启动注册与运行时注册提供同一执行入口。
 func Prepare(task Definition) (FuncType, error) {
-	fn := GlobalFuncs[task.AssemblyName+task.ClassName]
+	fn := taskFuncs[task.AssemblyName+task.ClassName]
 	if fn == nil {
 		return nil, fmt.Errorf("作业函数不存在,请检查")
 	}

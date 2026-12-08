@@ -7,10 +7,8 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/routeauth"
 )
 
-type FileRecordRouter struct{}
-
-func (s *FileRecordRouter) InitFileRecordRouter(Router *routeauth.Group) {
-	fileRecordRouter := Router.Group("file-record", middleware.LogModule("system", "file-record"), middleware.OperationRecord())
+func registerFileRecord(routes *routeauth.Group) {
+	fileRecordRouter := routes.Group("file-record", middleware.LogModule("system", "file-record"), middleware.OperationRecord())
 	fileRecordHandler := filerecord.Handler{}
 	{
 		fileRecordRouter.POST("create", routeauth.Require(permission.SysStorageAdd), middleware.LogAction("上传文件"), fileRecordHandler.Upload)

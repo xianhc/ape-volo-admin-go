@@ -27,9 +27,6 @@ func Run(ctx context.Context) (err error) {
 			}
 		}
 	}
-	if err := initialize.InitLogTables(ctx); err != nil {
-		return fmt.Errorf("初始化日志月表失败: %w", err)
-	}
 	if err := initialize.StartLogWriters(); err != nil {
 		return err
 	}

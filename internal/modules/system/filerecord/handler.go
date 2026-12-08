@@ -7,7 +7,6 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/global"
 	"github.com/xianhc/ape-volo-admin-go/internal/payloads/request"
 	"github.com/xianhc/ape-volo-admin-go/internal/payloads/response"
-	"github.com/xianhc/ape-volo-admin-go/internal/utils"
 )
 
 // Handler 处理文件记录的 HTTP 请求。
@@ -105,12 +104,7 @@ func (handler *Handler) Delete(c *gin.Context) {
 // @Router /file-record/get-list [get]
 func (handler *Handler) Query(c *gin.Context) {
 	var req QueryFileRecordRequest
-	if err := request.BindParams(c, &req); err != nil {
-		response.Error(err.Error(), nil, c)
-		return
-	}
-	if err := utils.VerifyData(req); err != nil {
-		response.Error("", response.GetVerifyErr(err), c)
+	if !request.BindAndValidateParams(c, &req) {
 		return
 	}
 	items, total, err := handler.service.Query(c.Request.Context(), req)

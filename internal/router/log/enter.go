@@ -1,7 +1,9 @@
 package log
 
-type RouterGroup struct {
-	AuditLogRouter
-	ExceptionLogRouter
-	ScheduledJobLogRouter
+import "github.com/xianhc/ape-volo-admin-go/internal/routeauth"
+
+func Register(routes *routeauth.Group) {
+	registerAuditLog(routes)
+	registerExceptionLog(routes)
+	registerScheduledJobLog(routes)
 }

@@ -1,10 +1,6 @@
 package exceptionlog
 
-import (
-	"time"
-
-	"github.com/xianhc/ape-volo-admin-go/internal/model"
-)
+import "github.com/xianhc/ape-volo-admin-go/internal/model"
 
 // ExceptionLog 表示持久化到数据库的异常日志。
 //
@@ -34,17 +30,4 @@ type ExceptionLog struct {
 	model.SoftDeleted
 }
 
-// TableName 返回异常日志实体的月表基名。
-//
-// 实际读写由仓储显式选择月份。
 func (ExceptionLog) TableName() string { return "log_exception" }
-
-// LogID 返回生产端已经确定的记录 ID。
-//
-// 用于写入错误摘要，不输出异常正文。
-func (l ExceptionLog) LogID() int64 { return l.Id }
-
-// LogTime 返回生产端已经确定的创建时刻。
-//
-// 消费者据此选月，不按消费时间改写。
-func (l ExceptionLog) LogTime() time.Time { return l.CreationTime.Time }

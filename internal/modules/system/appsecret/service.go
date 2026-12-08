@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/xianhc/ape-volo-admin-go/internal/global"
+	"github.com/xianhc/ape-volo-admin-go/internal/model"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils"
 	"github.com/xianhc/ape-volo-admin-go/internal/utils/excel"
-	"go.uber.org/zap"
 )
 
 // Service 实现应用密钥的业务规则。
@@ -25,7 +25,7 @@ type Service struct {
 func (service *Service) Create(ctx context.Context, req CreateAndUpdateAppSecretRequest) error {
 	exists, err := service.repository.ExistsByName(ctx, req.AppName)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/appsecret", "Create", err)
 	}
 	if exists {
 		return errors.New("应用=>" + req.AppName + "=>已存在!")
@@ -44,7 +44,7 @@ func (service *Service) Create(ctx context.Context, req CreateAndUpdateAppSecret
 		appSecret.AppSecretKey = utils.BcryptHash(appSecret.AppId + stringId)
 	}
 	if err := service.repository.Create(ctx, appSecret); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/appsecret", "Create", err)
 	}
 	return nil
 }
@@ -55,15 +55,15 @@ func (service *Service) Create(ctx context.Context, req CreateAndUpdateAppSecret
 func (service *Service) Update(ctx context.Context, req CreateAndUpdateAppSecretRequest) error {
 	oldAppSecret, err := service.repository.FindByID(ctx, req.Id)
 	if errors.Is(err, errNotFound) {
-		return errors.New("数据不存在或您无权查看！")
+		return model.ErrRecordUnavailable
 	}
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/appsecret", "Update", err)
 	}
 	if oldAppSecret.AppName != req.AppName {
 		exists, err := service.repository.ExistsByName(ctx, req.AppName)
 		if err != nil {
-			return logDatabaseError(err)
+			return utils.LogDatabaseError("system/appsecret", "Update", err)
 		}
 		if exists {
 			return errors.New("应用名称=>" + req.AppName + "=>已存在!")
@@ -73,7 +73,7 @@ func (service *Service) Update(ctx context.Context, req CreateAndUpdateAppSecret
 	appSecret := &AppSecret{AppName: req.AppName, Remark: req.Remark}
 	appSecret.Id = req.Id
 	if err := service.repository.Update(ctx, appSecret); err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/appsecret", "Update", err)
 	}
 	return nil
 }
@@ -84,7 +84,7 @@ func (service *Service) Update(ctx context.Context, req CreateAndUpdateAppSecret
 func (service *Service) Delete(ctx context.Context, ids []string) error {
 	rowsAffected, err := service.repository.Delete(ctx, ids)
 	if err != nil {
-		return logDatabaseError(err)
+		return utils.LogDatabaseError("system/appsecret", "Delete", err)
 	}
 	if rowsAffected == 0 {
 		return errors.New("数据不存在")
@@ -99,7 +99,7 @@ func (service *Service) Query(ctx context.Context, req QueryAppSecretRequest) ([
 	options := newListOptions(req)
 	appSecrets, total, err := service.repository.List(ctx, options)
 	if err != nil {
-		return nil, 0, logDatabaseError(err)
+		return nil, 0, utils.LogDatabaseError("system/appsecret", "Query", err)
 	}
 	return fromEntities(appSecrets), total, nil
 }
@@ -110,7 +110,7 @@ func (service *Service) Query(ctx context.Context, req QueryAppSecretRequest) ([
 func (service *Service) Download(ctx context.Context, req QueryAppSecretRequest) (filePath string, fileName string, err error) {
 	appSecrets, err := service.repository.FindAll(ctx, newListOptions(req))
 	if err != nil {
-		return "", "", logDatabaseError(err)
+		return "", "", utils.LogDatabaseError("system/appsecret", "Download", err)
 	}
 
 	file := excel.NewFile("AppSecret")
@@ -136,11 +136,6 @@ func newListOptions(req QueryAppSecretRequest) queryOptions {
 		CreateTime: req.CreateTime,
 		Sorting:    req.Sorting,
 		Limit:      req.PageSize,
-		Offset:     req.PageSize * (req.PageIndex - 1),
+		Offset:     req.Offset(),
 	}
-}
-
-func logDatabaseError(err error) error {
-	global.Logger.Error("db error: ", zap.Error(err))
-	return err
 }

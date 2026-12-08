@@ -6,8 +6,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/xianhc/ape-volo-admin-go/internal/payloads/request"
 	"github.com/xianhc/ape-volo-admin-go/internal/payloads/response"
-	"github.com/xianhc/ape-volo-admin-go/internal/utils"
-	"github.com/xianhc/ape-volo-admin-go/internal/utils/ext"
 )
 
 // Handler 处理调度任务配置与运行时操作的 HTTP 请求。
@@ -94,12 +92,7 @@ func (handler *Handler) Delete(c *gin.Context) {
 // @Router /job/get-list [get]
 func (handler *Handler) Query(c *gin.Context) {
 	var req QueryJobRequest
-	if err := request.BindParams(c, &req); err != nil {
-		response.Error(err.Error(), nil, c)
-		return
-	}
-	if err := utils.VerifyData(req); err != nil {
-		response.Error("", response.GetVerifyErr(err), c)
+	if !request.BindAndValidateParams(c, &req) {
 		return
 	}
 	items, total, err := handler.service.Query(c.Request.Context(), req)
@@ -141,15 +134,16 @@ func (handler *Handler) Download(c *gin.Context) {
 // @Summary 执行
 // @Accept json
 // @Produce json
-// @Success 200 {object} response.ActionResult "执行成功"
+// @Success 204 "执行成功"
+// @Param id query int64 true "记录主键"
+// @Failure 400 {object} response.ActionResult "id 缺失、格式错误或超出 int64 范围"
 // @Router /job-manager/execute [post]
 func (handler *Handler) Execute(c *gin.Context) {
-	id := c.Query("id")
-	if id == "" {
-		response.Error("id is null", nil, c)
+	id, ok := request.BindQueryID(c)
+	if !ok {
 		return
 	}
-	if err := handler.service.Execute(c.Request.Context(), ext.StringToInt64(id)); err != nil {
+	if err := handler.service.Execute(c.Request.Context(), id); err != nil {
 		response.Error(err.Error(), nil, c)
 		return
 	}
@@ -163,15 +157,16 @@ func (handler *Handler) Execute(c *gin.Context) {
 // @Summary 暂停
 // @Accept json
 // @Produce json
-// @Success 200 {object} response.ActionResult "暂停成功"
+// @Success 204 "暂停成功"
+// @Param id query int64 true "记录主键"
+// @Failure 400 {object} response.ActionResult "id 缺失、格式错误或超出 int64 范围"
 // @Router /job-manager/pause [post]
 func (handler *Handler) Pause(c *gin.Context) {
-	id := c.Query("id")
-	if id == "" {
-		response.Error("id is null", nil, c)
+	id, ok := request.BindQueryID(c)
+	if !ok {
 		return
 	}
-	if err := handler.service.Pause(c.Request.Context(), ext.StringToInt64(id)); err != nil {
+	if err := handler.service.Pause(c.Request.Context(), id); err != nil {
 		response.Error(err.Error(), nil, c)
 		return
 	}
@@ -185,15 +180,16 @@ func (handler *Handler) Pause(c *gin.Context) {
 // @Summary 暂停
 // @Accept json
 // @Produce json
-// @Success 200 {object} response.ActionResult "暂停成功"
+// @Success 204 "恢复成功"
+// @Param id query int64 true "记录主键"
+// @Failure 400 {object} response.ActionResult "id 缺失、格式错误或超出 int64 范围"
 // @Router /job-manager/resume [post]
 func (handler *Handler) Resume(c *gin.Context) {
-	id := c.Query("id")
-	if id == "" {
-		response.Error("id is null", nil, c)
+	id, ok := request.BindQueryID(c)
+	if !ok {
 		return
 	}
-	if err := handler.service.Resume(c.Request.Context(), ext.StringToInt64(id)); err != nil {
+	if err := handler.service.Resume(c.Request.Context(), id); err != nil {
 		response.Error(err.Error(), nil, c)
 		return
 	}
@@ -207,15 +203,16 @@ func (handler *Handler) Resume(c *gin.Context) {
 // @Summary 停止调度
 // @Accept json
 // @Produce json
-// @Success 204 {object} response.ActionResult "停止成功"
+// @Success 204 "停止成功"
+// @Param id query int64 true "记录主键"
+// @Failure 400 {object} response.ActionResult "id 缺失、格式错误或超出 int64 范围"
 // @Router /job-manager/stop [post]
 func (handler *Handler) Stop(c *gin.Context) {
-	id := c.Query("id")
-	if id == "" {
-		response.Error("id is null", nil, c)
+	id, ok := request.BindQueryID(c)
+	if !ok {
 		return
 	}
-	if err := handler.service.Stop(c.Request.Context(), ext.StringToInt64(id)); err != nil {
+	if err := handler.service.Stop(c.Request.Context(), id); err != nil {
 		response.Error(err.Error(), nil, c)
 		return
 	}
@@ -229,15 +226,16 @@ func (handler *Handler) Stop(c *gin.Context) {
 // @Summary 重新调度
 // @Accept json
 // @Produce json
-// @Success 204 {object} response.ActionResult "重新调度成功"
+// @Success 204 "重新调度成功"
+// @Param id query int64 true "记录主键"
+// @Failure 400 {object} response.ActionResult "id 缺失、格式错误或超出 int64 范围"
 // @Router /job-manager/restart [post]
 func (handler *Handler) Restart(c *gin.Context) {
-	id := c.Query("id")
-	if id == "" {
-		response.Error("id is null", nil, c)
+	id, ok := request.BindQueryID(c)
+	if !ok {
 		return
 	}
-	if err := handler.service.Restart(c.Request.Context(), ext.StringToInt64(id)); err != nil {
+	if err := handler.service.Restart(c.Request.Context(), id); err != nil {
 		response.Error(err.Error(), nil, c)
 		return
 	}

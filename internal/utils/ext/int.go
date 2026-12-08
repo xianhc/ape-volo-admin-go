@@ -17,15 +17,6 @@ func StringToInt(s string) int {
 	return val
 }
 
-func StringToInt64(s string) int64 {
-	val, err := strconv.ParseInt(s, 10, 64)
-	if err != nil {
-		global.Logger.Error(err.Error(), zap.Error(err))
-		return 0
-	}
-	return val
-}
-
 func GetTimestamp(date time.Time) (timestamp int64) {
 	return date.UnixNano() / int64(time.Millisecond)
 }

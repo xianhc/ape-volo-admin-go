@@ -6,10 +6,8 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/routeauth"
 )
 
-type AuditLogRouter struct{}
-
-func (s *AuditLogRouter) InitAuditLogRouter(Router *routeauth.Group) {
-	auditLogRouter := Router.Group("operate-log")
+func registerAuditLog(routes *routeauth.Group) {
+	auditLogRouter := routes.Group("operate-log")
 	operateLogHandler := operatelog.Handler{}
 	{
 		auditLogRouter.GET("get-list", routeauth.Require(permission.LogOperateList), operateLogHandler.Query)

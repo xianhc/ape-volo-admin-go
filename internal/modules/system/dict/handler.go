@@ -6,8 +6,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/xianhc/ape-volo-admin-go/internal/payloads/request"
 	"github.com/xianhc/ape-volo-admin-go/internal/payloads/response"
-	"github.com/xianhc/ape-volo-admin-go/internal/utils"
-	"github.com/xianhc/ape-volo-admin-go/internal/utils/ext"
 )
 
 // DictHandler 处理字典主表的 HTTP 请求。
@@ -94,12 +92,7 @@ func (handler *DictHandler) Delete(c *gin.Context) {
 // @Router /dict/get-list [get]
 func (handler *DictHandler) Query(c *gin.Context) {
 	var req QueryDictRequest
-	if err := request.BindParams(c, &req); err != nil {
-		response.Error(err.Error(), nil, c)
-		return
-	}
-	if err := utils.VerifyData(req); err != nil {
-		response.Error("", response.GetVerifyErr(err), c)
+	if !request.BindAndValidateParams(c, &req) {
 		return
 	}
 	items, total, err := handler.service.QueryDicts(c.Request.Context(), req)
@@ -212,14 +205,14 @@ func (handler *DetailHandler) Update(c *gin.Context) {
 // @Produce json
 // @Param id query int64 true "id"
 // @Success 200 {object} response.ActionResult "删除成功"
+// @Failure 400 {object} response.ActionResult "id 缺失、格式错误或超出 int64 范围"
 // @Router /dict-detail/delete [delete]
 func (handler *DetailHandler) Delete(c *gin.Context) {
-	id := c.Query("id")
-	if id == "" {
-		response.Error("id is null", nil, c)
+	id, ok := request.BindQueryID(c)
+	if !ok {
 		return
 	}
-	if err := handler.service.DeleteDetail(c.Request.Context(), ext.StringToInt64(id)); err != nil {
+	if err := handler.service.DeleteDetail(c.Request.Context(), id); err != nil {
 		response.Error(err.Error(), nil, c)
 		return
 	}

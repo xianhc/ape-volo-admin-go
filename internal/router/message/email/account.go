@@ -7,10 +7,8 @@ import (
 	"github.com/xianhc/ape-volo-admin-go/internal/routeauth"
 )
 
-type AccountRouter struct{}
-
-func (a *AccountRouter) InitEmailAccountRouter(Router *routeauth.Group) {
-	emailAccountRouter := Router.Group("email-account", middleware.LogModule("message", "email-account"), middleware.OperationRecord())
+func RegisterAccount(routes *routeauth.Group) {
+	emailAccountRouter := routes.Group("email-account", middleware.LogModule("message", "email-account"), middleware.OperationRecord())
 	emailAccountHandler := emailaccount.Handler{}
 	{
 		emailAccountRouter.POST("create", routeauth.Require(permission.MsgAccountAdd), middleware.LogAction("创建邮件账户"), emailAccountHandler.Create)
